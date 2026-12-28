@@ -1,15 +1,17 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Sparkles, Check, Instagram, Star, Wand2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { QuickViewModal } from '../components/product/QuickViewModal';
 import { ScrollReveal } from '../components/motion/MotionPrimitives';
+import ClothingRailHero, { type GarmentKind, type RailGarment } from '@/components/ui/product-rail-gallery';
 import { Product } from '../types';
 
 export function HomePage() {
   const { products, categories } = useStore();
+  const navigate = useNavigate();
   const [bulkSubmitted, setBulkSubmitted] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
@@ -24,6 +26,32 @@ export function HomePage() {
         p.slug === 'athletic-club-vintage-acid-wash-tee'
     )
     .slice(0, 4);
+
+  const railItems = useMemo<RailGarment[]>(() => {
+    const kindBySlug = (p: Product): GarmentKind => {
+      if (p.category_slug === 'corporate-t-shirts') return 'shirt';
+      if (p.category_slug === 'college-t-shirts') return 'hoodie';
+      if (p.fit === 'oversized' && p.weight_grams >= 250) return 'tee';
+      if (p.category_slug === 'plain-t-shirts') return 'knit';
+      return 'tee';
+    };
+
+    const source = products.slice(0, 8);
+    return source.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      kind: kindBySlug(p),
+      color: p.available_colors[0]?.hex || '#1C1917',
+      tag: `₹${p.price.toLocaleString('en-IN')}`,
+      details: [
+        `${p.weight_grams} gsm`,
+        p.fit === 'oversized' ? 'Oversized Drop' : 'Regular Fit',
+        p.is_customizable ? '3D Customizable' : 'Ready to Ship',
+      ],
+    }));
+  }, [products]);
 
   const handleBulkSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +206,59 @@ export function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* 2B. INTERACTIVE PRODUCT RAIL GALLERY */}
+      <ClothingRailHero
+        items={railItems}
+        hanger="wood"
+        autoplay
+        eyebrow="DUO FASHIONS · STUDIO RACK"
+        heading="Brush along the rail, slide a hanger, lift to inspect."
+        caption="Heavyweight silhouettes hung on oak — click any piece to inspect front & back."
+        className="border-b border-[#EAE2D6] bg-[#FFFDF8]"
+        action={
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to="/shop"
+              className="rounded-full bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#E85D3F]"
+            >
+              Shop Full Edit
+            </Link>
+            <Link
+              to="/customize"
+              className="rounded-full border border-[#DFD6C7] bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#1C1917] shadow-xs transition-colors hover:border-[#E85D3F] hover:text-[#E85D3F]"
+            >
+              Open 3D Customizer
+            </Link>
+          </div>
+        }
+        renderDetailAction={(item, close) => (
+          <>
+            {item.slug && (
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  navigate(`/product/${item.slug}`);
+                }}
+                className="rounded-full bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#E85D3F] transition-colors cursor-pointer"
+              >
+                View Product
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                navigate('/customize');
+              }}
+              className="rounded-full border border-[#DFD6C7] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+            >
+              Customize in 3D
+            </button>
+          </>
+        )}
+      />
 
       {/* 3. BEST SELLING T-SHIRTS */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#EAE2D6]">

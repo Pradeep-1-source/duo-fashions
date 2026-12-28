@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+@theme inline {
+  --color-background: #fffdf8;
+  --color-foreground: #1c1917;
+  --color-card: #ffffff;
+  --color-card-foreground: #1c1917;
+  --color-muted: #faf5eb;
+  --color-muted-foreground: #575049;
+  --color-border: #eae2d6;
+  --color-ring: #e85d3f;
+}
+
 @layer base {
   :root {
     --df-navy: #111827;
@@ -22,6 +33,21 @@
   h1, h2, h3, h4, .font-display {
     font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
   }
+}
+
+@keyframes df-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-in.fade-in {
+  animation: df-fade-in 300ms ease-out both;
 }
 
 .checkerboard-bg {
