@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="65%">
+      <stop offset="0%" stop-color="#F8F8F6"/>
+      <stop offset="100%" stop-color="#E4E4DF"/>
+    </radialGradient>
+    <linearGradient id="shirt" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EDE8DF"/>
+      <stop offset="55%" stop-color="#E4DFD5"/>
+      <stop offset="100%" stop-color="#D4CEC2"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="28" stdDeviation="24" flood-color="#000000" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <g filter="url(#shadow)">
+    <path d="M312,176 Q400,236 488,176 L622,226 L732,390 L642,462 L582,380 L582,840 L218,840 L218,380 L158,462 L68,390 L178,226 Z" fill="url(#shirt)" stroke="#C7C1B5" stroke-width="2"/>
+    <path d="M312,176 Q400,236 488,176 Q498,192 486,204 Q400,262 314,204 Q302,192 312,176 Z" fill="#DBD5CA" stroke="#C7C1B5" stroke-width="1.5"/>
+    <path d="M265,420 Q285,610 270,835" fill="none" stroke="#CCC6BA" stroke-width="2" opacity="0.55"/>
+    <path d="M535,420 Q515,610 530,835" fill="none" stroke="#CCC6BA" stroke-width="2" opacity="0.55"/>
+  </g>
+</svg>

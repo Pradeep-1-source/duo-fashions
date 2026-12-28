@@ -1,0 +1,221 @@
+export type GarmentFit = 'oversized' | 'regular';
+
+export type OrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'printing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled';
+
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+
+export interface ColorOption {
+  name: string;
+  hex: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  display_order: number;
+  image_url?: string;
+}
+
+export interface ProductImage {
+  id: string;
+  product_id: string;
+  storage_path: string;
+  url: string;
+  alt_text: string;
+  is_primary: boolean;
+  display_order: number;
+}
+
+export interface ProductVariant {
+  id: string;
+  product_id: string;
+  color_name: string;
+  color_hex: string;
+  size: string;
+  sku: string;
+  stock_quantity: number;
+  price_adjustment: number;
+}
+
+export interface Product {
+  id: string;
+  category_id: string;
+  category_slug: string;
+  category_name: string;
+  name: string;
+  slug: string;
+  description: string;
+  price: number;
+  compare_at_price?: number;
+  weight_grams: number;
+  fit: GarmentFit;
+  is_customizable: boolean;
+  is_featured: boolean;
+  is_trending: boolean;
+  is_new_arrival: boolean;
+  stock_quantity: number;
+  available_colors: ColorOption[];
+  available_sizes: string[];
+  size_stock?: Record<string, number>;
+  card_bg?: string;
+  print_style?: string;
+  images: ProductImage[];
+  variants?: ProductVariant[];
+  created_at?: string;
+}
+
+export interface ArtworkPlacement {
+  /** Normalized offset X within printable area (-0.5 to 0.5, 0 = centered) */
+  x: number;
+  /** Normalized offset Y within printable area (-0.5 to 0.5, 0 = centered) */
+  y: number;
+  /** Scale multiplier (0.2 to 1.6) */
+  scale: number;
+  /** Rotation in degrees (-180 to 180) */
+  rotation: number;
+}
+
+export interface SideArtwork {
+  originalDataUrl: string;
+  originalFileName: string;
+  processedDataUrl: string | null;
+  useBgRemoved: boolean;
+  bgRemovalStatus: 'idle' | 'processing' | 'succeeded' | 'failed';
+  bgRemovalError?: string;
+  placement: ArtworkPlacement;
+}
+
+export interface CustomizationConfig {
+  fit: GarmentFit;
+  color: ColorOption;
+  size: string;
+  front: SideArtwork | null;
+  back: SideArtwork | null;
+  frontPreviewDataUrl?: string | null;
+  backPreviewDataUrl?: string | null;
+}
+
+export interface CartItem {
+  id: string; // unique cart line item id
+  productId: string;
+  productName: string;
+  productSlug: string;
+  productImage: string;
+  unitPrice: number;
+  weightGrams: number;
+  fit: GarmentFit;
+  color: ColorOption;
+  size: string;
+  quantity: number;
+  isCustomized: boolean;
+  customization?: CustomizationConfig;
+}
+
+export interface ShippingRule {
+  id: string;
+  name: string;
+  min_weight_grams: number;
+  max_weight_grams: number | null; // null = open-ended ("above X grams")
+  base_charge: number;
+  extra_weight_step_grams: number | null;
+  extra_charge_per_step: number | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface ShippingCalculationResult {
+  totalWeightGrams: number;
+  shippingCharge: number;
+  matchedRule: ShippingRule | null;
+  breakdownText: string;
+}
+
+export interface OrderCustomerInput {
+  customerName: string;
+  mobileNumber: string;
+  email?: string;
+  fullAddress: string;
+  city: string;
+  state: string;
+  pincode: string;
+}
+
+export interface CustomDesignRecord {
+  id: string;
+  order_item_id: string;
+  side: 'front' | 'back' | 'both';
+  original_front_url?: string | null;
+  original_back_url?: string | null;
+  processed_front_url?: string | null;
+  processed_back_url?: string | null;
+  final_front_preview_url?: string | null;
+  final_back_preview_url?: string | null;
+  selected_color_name: string;
+  selected_color_hex: string;
+  selected_size: string;
+  front_transform?: ArtworkPlacement | null;
+  back_transform?: ArtworkPlacement | null;
+  bg_removed_front: boolean;
+  bg_removed_back: boolean;
+}
+
+export interface OrderItemRecord {
+  id: string;
+  order_id: string;
+  product_id: string;
+  product_name: string;
+  color_name: string;
+  color_hex: string;
+  size: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  unit_weight_grams: number;
+  line_weight_grams: number;
+  is_customized: boolean;
+  product_image?: string;
+  custom_design?: CustomDesignRecord | null;
+}
+
+export interface OrderRecord {
+  id: string;
+  order_number: string;
+  idempotency_key?: string;
+  customer_name: string;
+  mobile_number: string;
+  email?: string | null;
+  full_address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  subtotal: number;
+  total_weight_grams: number;
+  shipping_charge: number;
+  grand_total: number;
+  order_status: OrderStatus;
+  payment_status: PaymentStatus;
+  razorpay_order_id?: string | null;
+  razorpay_payment_id?: string | null;
+  items: OrderItemRecord[];
+  created_at: string;
+}
+
+export interface SiteSettings {
+  id?: string;
+  brand_name: string;
+  support_email: string;
+  support_phone: string;
+  customization_surcharge: number;
+  free_shipping_threshold: number | null;
+  currency_symbol: string;
+  announcement_text: string;
+  customizer_colors?: ColorOption[];
+}
