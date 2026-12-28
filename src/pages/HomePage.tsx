@@ -88,78 +88,85 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 2. TRENDING COLLECTIONS (Editorial Hanging & Lifestyle Grid) */}
+      {/* 2. CIRCULAR THEME COLLECTIONS (Matching Reference Theme + 2-Column Mobile) */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-14 border-b border-[#EAE2D6]">
-        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E85D3F]">
-              Curated Capsules
-            </p>
-            <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight uppercase mt-1">
-              Trending Collections
-            </h2>
-          </div>
-          <Link
-            to="/shop"
-            className="text-xs font-bold uppercase tracking-[0.16em] text-[#1C1917] hover:text-[#E85D3F] transition-colors"
-          >
-            Explore All Categories →
-          </Link>
+        <ScrollReveal className="text-center max-w-xl mx-auto mb-10">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E85D3F]">
+            Curated Capsules
+          </p>
+          <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight uppercase mt-1">
+            Shop By Collection
+          </h2>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-6 sm:gap-8 items-start justify-items-center">
           {[
             {
-              title: 'Oversized Printed',
-              tag: '250 GSM · RELAXED',
+              title: 'OVERSIZED',
               image: '/images/hanging-cream-fighter.jpg',
               to: '/shop/oversized-t-shirts',
+              bg: '#F7F2E8',
             },
             {
-              title: 'Anime & Graphic',
-              tag: 'ORIGINAL ARTWORK',
+              title: 'ANIME & GRAPHIC',
               image: '/images/hanging-black-anime.jpg',
               to: '/shop/graphic-t-shirts',
+              bg: '#F3ECE1',
             },
             {
-              title: 'Acid-Wash & Sports',
-              tag: 'VINTAGE WASH',
+              title: 'ACID-WASH',
               image: '/images/hanging-acidwash-sports.jpg',
               to: '/shop/oversized-t-shirts',
+              bg: '#EFECE6',
             },
             {
-              title: 'Minimal & Custom',
-              tag: 'STUDIO BLANKS',
+              title: 'TYPOGRAPHY',
+              image: '/images/hanging-cream-typo.jpg',
+              to: '/shop/graphic-t-shirts',
+              bg: '#F7EFE6',
+            },
+            {
+              title: 'PLAIN & MINIMAL',
               image: '/images/hanging-plain-duo.jpg',
               to: '/shop/plain-t-shirts',
+              bg: '#F6F1E7',
             },
           ].map((col, idx) => (
-            <ScrollReveal key={col.title} delay={idx * 0.06}>
+            <ScrollReveal key={col.title} delay={idx * 0.05} className="w-full flex flex-col items-center">
               <Link
                 to={col.to}
-                className="group relative block aspect-[3/4] rounded-[22px] overflow-hidden bg-[#F5EFE6] border border-[#EAE2D6]"
+                className="group flex flex-col items-center text-center space-y-3.5"
               >
-                <img
-                  src={col.image}
-                  alt={col.title}
-                  loading="lazy"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute inset-x-0 bottom-0 p-5 bg-gradient-to-t from-[#1C1917]/80 via-[#1C1917]/25 to-transparent text-white">
-                  <span className="inline-block px-3 py-0.5 rounded-full bg-white/20 backdrop-blur-sm text-[10px] font-bold uppercase tracking-[0.14em]">
-                    {col.tag}
-                  </span>
-                  <h3 className="font-display text-xl font-bold uppercase mt-1.5">
-                    {col.title}
-                  </h3>
+                <div
+                  style={{ backgroundColor: col.bg }}
+                  className="w-36 h-36 sm:w-44 sm:h-44 lg:w-48 lg:h-48 rounded-full overflow-hidden border-4 border-white shadow-[0_12px_30px_-10px_rgba(28,25,23,0.16)] group-hover:border-[#E85D3F] group-hover:scale-[1.04] transition-all duration-300"
+                >
+                  <img
+                    src={col.image}
+                    alt={col.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500"
+                  />
                 </div>
+                <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#1C1917] group-hover:text-[#E85D3F] transition-colors">
+                  {col.title}
+                </span>
               </Link>
             </ScrollReveal>
           ))}
         </div>
 
-        {/* Category Quick Links */}
-        <div className="flex flex-wrap gap-2 mt-7">
+        <div className="mt-9 flex justify-center">
+          <Link
+            to="/shop"
+            className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.16em] shadow-md shadow-[#E85D3F]/25 hover:bg-[#D44C30] transition-colors"
+          >
+            View all
+          </Link>
+        </div>
+
+        {/* All Category Quick Pills */}
+        <div className="flex flex-wrap justify-center gap-2 mt-8">
           {categories.map((cat) => (
             <Link
               key={cat.id}
@@ -191,7 +198,7 @@ export function HomePage() {
           </Link>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
           {bestSellers.map((p, i) => (
             <ProductCard
               key={p.id}
@@ -274,7 +281,7 @@ export function HomePage() {
           </Link>
         </ScrollReveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
           {newArrivals.map((p, i) => (
             <ProductCard
               key={p.id}
@@ -305,7 +312,7 @@ export function HomePage() {
               Shop Oversized →
             </Link>
           </ScrollReveal>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
             {oversizedDrops.map((p, i) => (
               <ProductCard
                 key={p.id}
@@ -334,7 +341,7 @@ export function HomePage() {
               Shop Graphic Tees →
             </Link>
           </ScrollReveal>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6">
             {graphicCollection.map((p, i) => (
               <ProductCard
                 key={p.id}

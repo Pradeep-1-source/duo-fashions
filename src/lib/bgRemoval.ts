@@ -75,7 +75,7 @@ export async function removeImageBackground(
     const inputBlob = await response.blob();
 
     const resultBlob = await removeBackground(inputBlob, {
-      model: 'isnet_fp16',
+      model: 'isnet_quint8',
       output: {
         format: 'image/png',
         quality: 0.95,

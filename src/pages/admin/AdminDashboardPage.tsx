@@ -632,6 +632,26 @@ export function AdminDashboardPage() {
       if (data?.signedUrl) href = data.signedUrl;
     }
 
+    try {
+      if (!href.startsWith('data:')) {
+        const resp = await fetch(href);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const objUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = objUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(objUrl);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to direct link below
+    }
+
     const a = document.createElement('a');
     a.href = href;
     a.download = filename;
@@ -1585,15 +1605,23 @@ export function AdminDashboardPage() {
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3 space-y-2">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
-                            Original Front Art
-                          </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs">
+                        {/* Front Uploaded & BG-Removed Cutout */}
+                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
+                              Front Print Artwork
+                            </p>
+                            {cd?.processed_front_url && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
+                                BG Removed
+                              </span>
+                            )}
+                          </div>
                           <div className="aspect-square rounded-xl bg-[#FAF5EB] checkerboard-bg flex items-center justify-center overflow-hidden">
-                            {cd?.original_front_url ? (
+                            {cd?.processed_front_url || cd?.original_front_url ? (
                               <img
-                                src={cd.processed_front_url || cd.original_front_url}
+                                src={cd.processed_front_url || cd.original_front_url || ''}
                                 alt="Front artwork"
                                 className="w-full h-full object-contain"
                               />
@@ -1601,47 +1629,90 @@ export function AdminDashboardPage() {
                               <span className="text-slate-400">None</span>
                             )}
                           </div>
-                          {cd?.original_front_url && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadArtwork(
-                                  cd.original_front_url,
-                                  `${orderNumber}-front-original.png`
-                                )
-                              }
-                              className="w-full py-2 rounded-full bg-[#FF5A36] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#FF7854]"
-                            >
-                              <Download className="w-3 h-3" /> Download Original
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3 space-y-2">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
-                            Final Front Preview
-                          </p>
-                          <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
-                            {cd?.final_front_preview_url ? (
-                              <img
-                                src={cd.final_front_preview_url}
-                                alt="Final front preview"
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <span className="text-slate-400">None</span>
+                          <div className="space-y-1.5">
+                            {cd?.processed_front_url && (
+                              <button
+                                type="button"
+                                data-testid="download-front-cutout"
+                                onClick={() =>
+                                  downloadArtwork(
+                                    cd.processed_front_url,
+                                    `${orderNumber}-front-bg-removed.png`
+                                  )
+                                }
+                                className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
+                              >
+                                <Download className="w-3 h-3" /> Download Cutout (No BG)
+                              </button>
+                            )}
+                            {cd?.original_front_url && (
+                              <button
+                                type="button"
+                                data-testid="download-front-original"
+                                onClick={() =>
+                                  downloadArtwork(
+                                    cd.original_front_url,
+                                    `${orderNumber}-front-original.png`
+                                  )
+                                }
+                                className="w-full py-2 rounded-full bg-[#FF5A36] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#FF7854]"
+                              >
+                                <Download className="w-3 h-3" /> Download Original
+                              </button>
                             )}
                           </div>
                         </div>
 
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3 space-y-2">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
-                            Original Back Art
-                          </p>
+                        {/* Final Front Preview */}
+                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5 flex flex-col justify-between">
+                          <div className="space-y-2">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
+                              Final Front Preview
+                            </p>
+                            <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
+                              {cd?.final_front_preview_url ? (
+                                <img
+                                  src={cd.final_front_preview_url}
+                                  alt="Final front preview"
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <span className="text-slate-400">None</span>
+                              )}
+                            </div>
+                          </div>
+                          {cd?.final_front_preview_url && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                downloadArtwork(
+                                  cd.final_front_preview_url,
+                                  `${orderNumber}-front-preview.png`
+                                )
+                              }
+                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#111827] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#111827]"
+                            >
+                              <Download className="w-3 h-3" /> Download Preview
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Back Uploaded & BG-Removed Cutout */}
+                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
+                              Back Print Artwork
+                            </p>
+                            {cd?.processed_back_url && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
+                                BG Removed
+                              </span>
+                            )}
+                          </div>
                           <div className="aspect-square rounded-xl bg-[#FAF5EB] checkerboard-bg flex items-center justify-center overflow-hidden">
-                            {cd?.original_back_url ? (
+                            {cd?.processed_back_url || cd?.original_back_url ? (
                               <img
-                                src={cd.processed_back_url || cd.original_back_url}
+                                src={cd.processed_back_url || cd.original_back_url || ''}
                                 alt="Back artwork"
                                 className="w-full h-full object-contain"
                               />
@@ -1649,37 +1720,72 @@ export function AdminDashboardPage() {
                               <span className="text-slate-400">None</span>
                             )}
                           </div>
-                          {cd?.original_back_url && (
+                          <div className="space-y-1.5">
+                            {cd?.processed_back_url && (
+                              <button
+                                type="button"
+                                data-testid="download-back-cutout"
+                                onClick={() =>
+                                  downloadArtwork(
+                                    cd.processed_back_url,
+                                    `${orderNumber}-back-bg-removed.png`
+                                  )
+                                }
+                                className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
+                              >
+                                <Download className="w-3 h-3" /> Download Cutout (No BG)
+                              </button>
+                            )}
+                            {cd?.original_back_url && (
+                              <button
+                                type="button"
+                                data-testid="download-back-original"
+                                onClick={() =>
+                                  downloadArtwork(
+                                    cd.original_back_url,
+                                    `${orderNumber}-back-original.png`
+                                  )
+                                }
+                                className="w-full py-2 rounded-full bg-[#2563EB] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#1D4ED8]"
+                              >
+                                <Download className="w-3 h-3" /> Download Original
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Final Back Preview */}
+                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5 flex flex-col justify-between">
+                          <div className="space-y-2">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
+                              Final Back Preview
+                            </p>
+                            <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
+                              {cd?.final_back_preview_url ? (
+                                <img
+                                  src={cd.final_back_preview_url}
+                                  alt="Final back preview"
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <span className="text-slate-400">None</span>
+                              )}
+                            </div>
+                          </div>
+                          {cd?.final_back_preview_url && (
                             <button
                               type="button"
                               onClick={() =>
                                 downloadArtwork(
-                                  cd.original_back_url,
-                                  `${orderNumber}-back-original.png`
+                                  cd.final_back_preview_url,
+                                  `${orderNumber}-back-preview.png`
                                 )
                               }
-                              className="w-full py-2 rounded-full bg-[#2563EB] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#1D4ED8]"
+                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#111827] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#111827]"
                             >
-                              <Download className="w-3 h-3" /> Download Original
+                              <Download className="w-3 h-3" /> Download Preview
                             </button>
                           )}
-                        </div>
-
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3 space-y-2">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
-                            Final Back Preview
-                          </p>
-                          <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
-                            {cd?.final_back_preview_url ? (
-                              <img
-                                src={cd.final_back_preview_url}
-                                alt="Final back preview"
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <span className="text-slate-400">None</span>
-                            )}
-                          </div>
                         </div>
                       </div>
                     </div>

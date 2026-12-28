@@ -56,13 +56,13 @@ export function ProductCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.1 }}
       transition={{ duration: 0.45, delay: Math.min(index * 0.06, 0.24) }}
-      className="group rounded-[22px] bg-white border border-[#EAE2D6] overflow-hidden shadow-[0_8px_24px_-12px_rgba(28,25,23,0.08)] hover:shadow-[0_18px_38px_-14px_rgba(28,25,23,0.16)] hover:-translate-y-1 transition-all duration-300 flex flex-col"
+      className="group rounded-[18px] sm:rounded-[22px] bg-white border border-[#EAE2D6] overflow-hidden shadow-[0_8px_24px_-12px_rgba(28,25,23,0.08)] hover:shadow-[0_18px_38px_-14px_rgba(28,25,23,0.16)] hover:-translate-y-1 transition-all duration-300 flex flex-col"
       data-testid={`product-card-${product.slug}`}
     >
       {/* Realistic Garment Photograph Stage with Front/Back Hover */}
       <Link
         to={`/product/${product.slug}`}
-        className="relative aspect-[3/4] overflow-hidden block rounded-t-[22px]"
+        className="relative aspect-[3/4] overflow-hidden block rounded-t-[18px] sm:rounded-t-[22px]"
         style={{ backgroundColor: cardBg }}
       >
         <img
@@ -84,19 +84,19 @@ export function ProductCard({
         )}
 
         {/* Top Badges */}
-        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-          <span className="bg-white/92 backdrop-blur-sm px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-[0.12em] text-[#1C1917] shadow-xs">
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
+          <span className="bg-white/92 backdrop-blur-sm px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1C1917] shadow-xs">
             {product.fit} · {product.weight_grams}G
           </span>
 
           {discountPct && (
-            <span className="bg-[#E85D3F] text-white px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.1em] shadow-xs">
+            <span className="bg-[#E85D3F] text-white px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.08em] shadow-xs">
               -{discountPct}%
             </span>
           )}
         </div>
 
-        {/* Hover Quick View Pill */}
+        {/* Hover Quick View Pill (Desktop) */}
         {onQuickView && (
           <button
             type="button"
@@ -105,26 +105,26 @@ export function ProductCard({
               e.stopPropagation();
               onQuickView(product);
             }}
-            className="absolute bottom-3 left-1/2 -translate-x-1/2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-md text-[#1C1917] px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] shadow-md hover:bg-[#1C1917] hover:text-white cursor-pointer whitespace-nowrap"
+            className="hidden sm:inline-flex absolute bottom-3 left-1/2 -translate-x-1/2 opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 items-center gap-1.5 bg-white/95 backdrop-blur-md text-[#1C1917] px-4 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] shadow-md hover:bg-[#1C1917] hover:text-white cursor-pointer whitespace-nowrap"
           >
             <Eye className="w-3.5 h-3.5" /> Quick View
           </button>
         )}
       </Link>
 
-      {/* Product Details */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3">
+      {/* Product Details (Compact for 2-column mobile & spacious on desktop) */}
+      <div className="p-3 sm:p-5 flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
         <div>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#8C6D46]">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6D46] truncate">
               {product.print_style || product.category_name}
             </p>
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-base font-bold text-[#1C1917]">
+            <div className="flex items-baseline gap-1">
+              <span className="font-display text-sm sm:text-base font-bold text-[#1C1917]">
                 ₹{product.price.toLocaleString('en-IN')}
               </span>
               {product.compare_at_price && (
-                <span className="text-[11px] text-[#9A9185] line-through">
+                <span className="text-[10px] sm:text-[11px] text-[#9A9185] line-through">
                   ₹{product.compare_at_price.toLocaleString('en-IN')}
                 </span>
               )}
@@ -132,26 +132,26 @@ export function ProductCard({
           </div>
 
           <Link to={`/product/${product.slug}`}>
-            <h3 className="font-display text-sm sm:text-base font-bold text-[#1C1917] mt-1 leading-snug group-hover:text-[#E85D3F] transition-colors">
+            <h3 className="font-display text-xs sm:text-base font-bold text-[#1C1917] mt-1 leading-snug line-clamp-2 group-hover:text-[#E85D3F] transition-colors">
               {product.name}
             </h3>
           </Link>
         </div>
 
         {/* Available Colors & Sizes */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {product.available_colors.slice(0, 5).map((c) => (
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1">
+            {product.available_colors.slice(0, 4).map((c) => (
               <span
                 key={c.name}
                 title={c.name}
-                className="w-3.5 h-3.5 rounded-full border border-black/20"
+                className="w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full border border-black/20"
                 style={{ backgroundColor: c.hex }}
               />
             ))}
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="hidden sm:flex items-center gap-1">
             {product.available_sizes.slice(0, 4).map((sz) => (
               <span
                 key={sz}
@@ -164,28 +164,30 @@ export function ProductCard({
         </div>
 
         {/* Action Row: Quick View + Add to Cart */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-0.5">
           {onQuickView ? (
             <button
               type="button"
               onClick={() => onQuickView(product)}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-[#DFD6C7] text-[#1C1917] text-[11px] font-semibold uppercase tracking-[0.12em] hover:border-[#1C1917] hover:bg-[#FAF5EB] transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1 py-2 sm:py-2.5 rounded-full border border-[#DFD6C7] text-[#1C1917] text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] hover:border-[#1C1917] hover:bg-[#FAF5EB] transition-colors cursor-pointer"
             >
-              <Eye className="w-3.5 h-3.5" /> Quick View
+              <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span className="truncate">Quick</span>
             </button>
           ) : (
             <Link
               to={`/product/${product.slug}`}
-              className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full border border-[#DFD6C7] text-[#1C1917] text-[11px] font-semibold uppercase tracking-[0.12em] hover:border-[#1C1917] hover:bg-[#FAF5EB] transition-colors"
+              className="inline-flex items-center justify-center gap-1 py-2 sm:py-2.5 rounded-full border border-[#DFD6C7] text-[#1C1917] text-[10px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] sm:tracking-[0.12em] hover:border-[#1C1917] hover:bg-[#FAF5EB] transition-colors"
             >
-              <Eye className="w-3.5 h-3.5" /> View
+              <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>View</span>
             </Link>
           )}
 
           <button
             type="button"
             onClick={handleQuickAdd}
-            className={`inline-flex items-center justify-center gap-1.5 py-2.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] transition-all cursor-pointer ${
               added
                 ? 'bg-[#059669] text-white'
                 : 'bg-[#1C1917] text-white hover:bg-[#E85D3F]'
@@ -193,11 +195,12 @@ export function ProductCard({
           >
             {added ? (
               <>
-                <Check className="w-3.5 h-3.5" /> Added
+                <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" /> Added
               </>
             ) : (
               <>
-                <ShoppingBag className="w-3.5 h-3.5" /> Add to Cart
+                <ShoppingBag className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                <span className="truncate">Add</span>
               </>
             )}
           </button>
