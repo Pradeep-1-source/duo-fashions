@@ -94,40 +94,40 @@ export function HomePage() {
         onClose={() => setQuickViewProduct(null)}
       />
 
-      {/* 1. LARGE FASHION HERO BANNER (Real Models, Zero 3D) */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pt-6 pb-12">
-        <div className="relative rounded-[26px] overflow-hidden bg-[#F3ECE0] border border-[#E4D9C8] min-h-[540px] lg:min-h-[620px] flex items-end lg:items-center">
+      {/* 1. HERO SHOWCASE: EDITORIAL BANNER + LIVE PRODUCT RAIL */}
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-10 space-y-6">
+        <div className="relative rounded-[26px] overflow-hidden bg-[#F3ECE0] border border-[#E4D9C8] min-h-[380px] lg:min-h-[440px] flex items-end lg:items-center">
           <img
             src="/images/hero-editorial-models.jpg"
             alt="DUO FASHIONS Models Wearing Printed Oversized T-Shirts"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/80 via-[#141414]/38 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/82 via-[#141414]/40 to-transparent" />
 
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 p-8 sm:p-14 lg:p-16 max-w-2xl space-y-5 text-white"
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            className="relative z-10 p-7 sm:p-11 lg:p-14 max-w-2xl space-y-4 text-white"
           >
-            <span className="inline-block px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-bold uppercase tracking-[0.2em] text-[#FDE6D8]">
+            <span className="inline-block px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-bold uppercase tracking-[0.2em] text-[#E9D9C1]">
               DUO FASHIONS · SEASON 01
             </span>
 
-            <h1 className="font-display text-4xl sm:text-6xl lg:text-[66px] font-bold tracking-[-0.02em] leading-[0.98] uppercase">
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-[58px] font-bold tracking-[-0.02em] leading-[0.98] uppercase">
               WEAR YOUR STYLE.{' '}
               <span className="text-[#D4B990]">MAKE IT YOURS.</span>
             </h1>
 
-            <p className="text-sm sm:text-lg text-[#F4EFE6] max-w-lg leading-relaxed">
+            <p className="text-sm sm:text-base text-[#F4EFE6] max-w-lg leading-relaxed">
               Oversized graphic prints, vintage washes, and heavy combed cotton crafted for
               everyday expression—plus our dedicated 3D Studio to print your own art.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#9E7E52]/30 hover:bg-[#856840] hover:scale-[1.02] transition-all"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#9E7E52]/30 hover:bg-[#856840] hover:scale-[1.02] transition-all"
               >
                 SHOP NOW
                 <ArrowRight className="w-4 h-4" />
@@ -135,13 +135,83 @@ export function HomePage() {
 
               <Link
                 to="/customize"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white text-[#141414] text-xs font-bold uppercase tracking-[0.18em] shadow-md hover:bg-[#F3ECE1] hover:scale-[1.02] transition-all"
+                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#141414] text-xs font-bold uppercase tracking-[0.18em] shadow-md hover:bg-[#F3ECE1] hover:scale-[1.02] transition-all"
               >
                 <Sparkles className="w-4 h-4 text-[#8C6B3F]" />
                 CUSTOMIZE YOUR T-SHIRT
               </Link>
             </div>
           </motion.div>
+        </div>
+
+        {/* Interactive Live Studio Rack Integrated Right in Hero Showcase */}
+        <div className="rounded-[26px] overflow-hidden border border-[#E4D9C8] bg-[#FAF6EE]/80 shadow-[0_14px_38px_-16px_rgba(20,20,20,0.08)]">
+          <ClothingRailHero
+            items={railItems}
+            hanger="wood"
+            autoplay
+            loading={loading}
+            error={catalogError}
+            onRetry={refreshCatalog}
+            emptyMessage="No published T-shirts on the Studio Rack yet. Publish products in the Admin Dashboard and they will appear here automatically."
+            emptyAction={
+              <Link
+                to="/shop"
+                className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#9E7E52] transition-colors"
+              >
+                Browse All Collections
+              </Link>
+            }
+            onProductClick={(item) => {
+              if (item.slug) navigate(`/product/${item.slug}`);
+            }}
+            eyebrow="DUO FASHIONS · LIVE STUDIO RACK"
+            heading="Brush along the rail, slide a hanger, click to shop."
+            caption="Live published T-shirts hung newest first — hover or tap any piece to inspect pricing, colours & prints."
+            className="bg-transparent"
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  to="/shop"
+                  className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#9E7E52]"
+                >
+                  Shop Full Edit ({products.length})
+                </Link>
+                <Link
+                  to="/customize"
+                  className="rounded-full border border-[#DFD6C7] bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#141414] shadow-xs transition-colors hover:border-[#A68555] hover:text-[#8C6B3F]"
+                >
+                  Open 3D Customizer
+                </Link>
+              </div>
+            }
+            renderDetailAction={(item, close) => (
+              <>
+                {item.slug && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      navigate(`/product/${item.slug}`);
+                    }}
+                    className="rounded-full bg-[#141414] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#9E7E52] transition-colors cursor-pointer"
+                  >
+                    View Product &amp; Select Size
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    navigate('/customize');
+                  }}
+                  className="rounded-full border border-[#DFD6C7] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#141414] hover:border-[#A68555] hover:text-[#8C6B3F] transition-colors cursor-pointer"
+                >
+                  Customize in 3D
+                </button>
+              </>
+            )}
+          />
         </div>
       </section>
 
@@ -235,74 +305,6 @@ export function HomePage() {
           ))}
         </div>
       </section>
-
-      {/* 2B. INTERACTIVE LIVE STUDIO RACK */}
-      <ClothingRailHero
-        items={railItems}
-        hanger="wood"
-        autoplay
-        loading={loading}
-        error={catalogError}
-        onRetry={refreshCatalog}
-        emptyMessage="No published T-shirts on the Studio Rack yet. Publish products in the Admin Dashboard and they will appear here automatically."
-        emptyAction={
-          <Link
-            to="/shop"
-            className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#9E7E52] transition-colors"
-          >
-            Browse All Collections
-          </Link>
-        }
-        onProductClick={(item) => {
-          if (item.slug) navigate(`/product/${item.slug}`);
-        }}
-        eyebrow="DUO FASHIONS · LIVE STUDIO RACK"
-        heading="Brush along the rail, slide a hanger, click to shop."
-        caption="Live published T-shirts hung newest first — hover or tap any piece to inspect pricing, colours & prints."
-        className="border-b border-[#E4D9C8] bg-[#FBF8F3]"
-        action={
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <Link
-              to="/shop"
-              className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#9E7E52]"
-            >
-              Shop Full Edit ({products.length})
-            </Link>
-            <Link
-              to="/customize"
-              className="rounded-full border border-[#DFD6C7] bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#141414] shadow-xs transition-colors hover:border-[#A68555] hover:text-[#8C6B3F]"
-            >
-              Open 3D Customizer
-            </Link>
-          </div>
-        }
-        renderDetailAction={(item, close) => (
-          <>
-            {item.slug && (
-              <button
-                type="button"
-                onClick={() => {
-                  close();
-                  navigate(`/product/${item.slug}`);
-                }}
-                className="rounded-full bg-[#141414] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#9E7E52] transition-colors cursor-pointer"
-              >
-                View Product &amp; Select Size
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                navigate('/customize');
-              }}
-              className="rounded-full border border-[#DFD6C7] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#141414] hover:border-[#A68555] hover:text-[#8C6B3F] transition-colors cursor-pointer"
-            >
-              Customize in 3D
-            </button>
-          </>
-        )}
-      />
 
       {/* 3. BEST SELLING T-SHIRTS */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#E4D9C8]">
