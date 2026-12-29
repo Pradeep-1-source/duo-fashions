@@ -2,33 +2,52 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, RotateCw, RefreshCw, Sparkles, X } from "lucide-react";
 
 export type GarmentKind = "tee" | "knit" | "hoodie" | "shirt" | "jacket" | "coat";
 
+export interface RailGarmentColor {
+  name: string;
+  hex: string;
+}
+
 export interface RailGarment {
   id: string;
+  /** Product slug for direct navigation to /product/:slug */
+  slug?: string;
   /** Accessible name, caption and detail title. */
   name: string;
   description?: string;
-  /** Built-in illustration, used when no image is supplied. */
+  /** Built-in illustration, used only when no image is supplied. */
   kind?: GarmentKind;
   /** Fabric colour of the illustration (any CSS colour). */
   color?: string;
   /** Trim colour for ribs, cords and buttons. */
   trim?: string;
-  /** Front photo. Best as a transparent cut-out on a 200 × 310 portrait canvas. Front, back and side photos of one piece must share the same canvas and scale, or the piece changes size as it turns. */
+  /** Primary uploaded product photo URL. Aspect ratio is always preserved with object-contain. */
   image?: string;
-  /** Back photo; the front photo is reused when omitted. */
+  /** Back photo; the primary front photo is reused when omitted. */
   backImage?: string;
-  /** Side-on photo shown while the piece rests on the rail; omit to show the front photo turned away. */
+  /** Side-on photo shown while the piece rests on the rail. */
   sideImage?: string;
-  /** Short hang-tag text such as a price or a size. */
+  /** Additional gallery photos uploaded by admin (front, back, detail shots). */
+  galleryImages?: string[];
+  /** Short hang-tag text such as selling price. */
   tag?: string;
+  /** Current selling price label e.g. ₹1,499 */
+  priceText?: string;
+  /** Original compare-at MRP price label e.g. ₹1,899 */
+  compareAtPriceText?: string;
+  /** Optional discount badge e.g. -21% */
+  discountBadge?: string;
+  /** Product colour options */
+  colors?: RailGarmentColor[];
+  /** Stock availability label e.g. "In Stock · 42 left" */
+  availabilityText?: string;
+  /** Whether product is in stock */
+  inStock?: boolean;
   /** Short facts listed in the detail view. */
   details?: string[];
-  /** Optional product slug for direct navigation inside detail view. */
-  slug?: string;
 }
 
 export interface ClothingRailHeroLabels {
@@ -46,8 +65,22 @@ export interface ClothingRailHeroProps extends React.ComponentProps<"section"> {
   caption?: string;
   /** Call to action rendered under the caption. */
   action?: React.ReactNode;
-  /** Optional action buttons rendered inside the garment detail modal. */
+  /** Loading state while fetching products from Supabase */
+  loading?: boolean;
+  /** Error state if Supabase query fails */
+  error?: string | null;
+  /** Retry handler when error occurs */
+  onRetry?: () => void;
+  /** Empty state message when 0 published products exist */
+  emptyMessage?: string;
+  /** Optional CTA shown in the empty state */
+  emptyAction?: React.ReactNode;
+  /** Called when customer clicks an active hanging garment (e.g. navigate to /product/:slug) */
+  onProductClick?: (item: RailGarment, index: number) => void;
+  /** Optional action buttons rendered inside the lifted detail modal */
   renderDetailAction?: (item: RailGarment, close: () => void) => React.ReactNode;
+  /** Label for the View Product button in the active spotlight bar */
+  viewProductLabel?: string;
   /** Turns the pieces to the front one by one until the visitor interacts. */
   autoplay?: boolean;
   /** Milliseconds each piece faces the front during autoplay. */
@@ -63,12 +96,14 @@ const VB_H = 310;
 const ASPECT = VB_W / VB_H;
 const HOOK_TOP = 4;
 const RAIL_R = 4.6;
-const REST = -70;
+const REST_SVG = -70;
+const REST_PHOTO = -52;
 const PERSPECTIVE = 1100;
-const GAP = 0.035;
-const MAX_H = 400;
-const MIN_WIDE_H = 200;
-const CAROUSEL_H = 340;
+const GAP = 0.04;
+const MAX_H = 390;
+const MIN_RACK_H = 260;
+const MOBILE_BREAKPOINT = 640;
+const CAROUSEL_H = 330;
 const DEFAULT_LABELS: ClothingRailHeroLabels = { front: "Front", back: "Back", close: "Close", show: "Show" };
 
 type Tone = { d: string; t: number };
@@ -273,12 +308,6 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
-function lambert(angle: number) {
-  const r = (angle * Math.PI) / 180;
-  const diffuse = Math.max(0, Math.sin(r) * 0.42 + Math.cos(r) * 0.91);
-  return 0.66 + 0.34 * diffuse;
-}
-
 function Defs({ uid }: { uid: string }) {
   return (
     <svg aria-hidden="true" width="0" height="0" className="absolute" focusable="false">
@@ -380,7 +409,7 @@ function Hanger({ uid, side, kind, material }: { uid: string; side: "front" | "b
   const art = kind ? artFor(kind, side) : null;
   const bar = material === "wood" ? `url(#${uid}-wood)` : "currentColor";
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMin meet" className={`absolute inset-0 size-full overflow-visible ${material === "matte" ? "text-foreground/85" : ""}`}>
+    <svg aria-hidden="true" viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMin meet" className={`pointer-events-none absolute inset-0 size-full overflow-visible ${material === "matte" ? "text-foreground/85" : ""}`}>
       {art?.hood && <path d={art.hood} fill="var(--garment-color)" />}
       {art?.hood && <path d={art.hood} fill="black" fillOpacity="0.22" />}
       {art?.under && <path d={art.under} fill="var(--garment-under)" />}
@@ -401,7 +430,7 @@ function SideHanger({ uid, material }: { uid: string; material: "wood" | "matte"
   if (material === "none") return null;
   const bar = material === "wood" ? `url(#${uid}-wood)` : "currentColor";
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMin meet" className={`absolute inset-0 size-full overflow-visible ${material === "matte" ? "text-foreground/85" : ""}`}>
+    <svg aria-hidden="true" viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMin meet" className={`pointer-events-none absolute inset-0 size-full overflow-visible ${material === "matte" ? "text-foreground/85" : ""}`}>
       <path d="M97.8,35 L102.2,35 L104.5,50 L95.5,50 Z" fill={bar} />
       <path d="M98.6,36 L100,36 L100,49 L97.3,49 Z" fill="white" fillOpacity="0.22" />
       <Hook uid={uid} />
@@ -505,8 +534,48 @@ function SideArt({ uid, kind, color, trim }: { uid: string; kind: GarmentKind; c
   );
 }
 
-function Photo({ src, alt, full }: { src: string; alt: string; full: boolean }) {
-  return <img src={src} alt={alt} draggable={false} className={`pointer-events-none absolute inset-x-0 bottom-0 size-auto w-full select-none object-contain object-top ${full ? "top-0 h-full" : "top-[8%] h-[92%]"}`} />;
+/**
+ * Renders uploaded Admin product photography while strictly preserving
+ * the original image aspect ratio inside a crisp hanging lookbook frame.
+ */
+function Photo({
+  src,
+  alt,
+  full,
+  sideLabel,
+  discountBadge,
+}: {
+  src: string;
+  alt: string;
+  full: boolean;
+  sideLabel?: string;
+  discountBadge?: string;
+}) {
+  return (
+    <div
+      className={`pointer-events-none absolute inset-x-1.5 flex items-center justify-center overflow-hidden rounded-[16px] bg-white p-1.5 shadow-[0_14px_30px_-10px_rgba(28,25,23,0.24)] ring-1 ring-black/10 ${
+        full ? "inset-y-1" : "top-[14%] bottom-[3%]"
+      }`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        draggable={false}
+        loading="lazy"
+        className="max-h-full max-w-full w-auto h-auto object-contain select-none rounded-[10px]"
+      />
+      {discountBadge && (
+        <span className="absolute right-2 top-2 rounded-full bg-[#E85D3F] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
+          {discountBadge}
+        </span>
+      )}
+      {sideLabel && (
+        <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[8px] font-bold uppercase tracking-widest text-white">
+          {sideLabel}
+        </span>
+      )}
+    </div>
+  );
 }
 
 type Sim = {
@@ -521,10 +590,10 @@ function emptySim(): Sim {
   return { x: [], vx: [], tx: [], px: [], turn: [], vturn: [], tturn: [], swing: [], vswing: [], tag: [], vtag: [], drag: -1, grab: 0, free: 0, last: 0, raf: 0 };
 }
 
-function footprint(h: number, angle: number, sideW = 0.4) {
-  const e = clamp(1 - angle / REST, 0, 1);
+function footprint(h: number, angle: number, sideW = 0.44, restAngle = REST_PHOTO) {
+  const e = clamp(1 - angle / restAngle, 0, 1);
   const ease = e * e * (3 - 2 * e);
-  return h * ASPECT * (sideW + (0.94 - sideW) * ease);
+  return h * ASPECT * (sideW + (0.98 - sideW) * ease);
 }
 
 export function ClothingRailHero({
@@ -533,9 +602,16 @@ export function ClothingRailHero({
   heading,
   caption,
   action,
+  loading = false,
+  error = null,
+  onRetry,
+  emptyMessage = "No published T-shirts on the Studio Rack yet. Publish products in Admin Product Management to display them live here.",
+  emptyAction,
+  onProductClick,
   renderDetailAction,
+  viewProductLabel = "View Product",
   autoplay = false,
-  interval = 2600,
+  interval = 2800,
   hanger = "wood",
   labels = DEFAULT_LABELS,
   onOpenChange,
@@ -554,7 +630,14 @@ export function ClothingRailHero({
   const shadows = React.useRef<(HTMLSpanElement | null)[]>([]);
   const tags = React.useRef<(HTMLSpanElement | null)[]>([]);
   const sim = React.useRef(emptySim());
-  const [size, setSize] = React.useState({ width: 0, h: 300, carousel: false });
+
+  const [size, setSize] = React.useState({
+    width: 0,
+    trackWidth: 0,
+    h: 310,
+    carousel: false,
+    scrollable: false,
+  });
   const [active, setActive] = React.useState<number | null>(null);
   const [focusIndex, setFocusIndex] = React.useState(0);
   const [openIndex, setOpenIndex] = React.useState<number | null>(null);
@@ -563,10 +646,53 @@ export function ClothingRailHero({
   const [lifted, setLifted] = React.useState<number | null>(null);
   const returnFocus = React.useRef<number | null>(null);
   const pendingOpen = React.useRef(-1);
-  const pointer = React.useRef({ id: -1, index: -1, x: 0, y: 0, t: 0, moved: false, kind: "", swipe: 0, lastX: 0, lastT: 0, v: 0 });
-  const sideWidths = React.useMemo(() => items.map((item) => (item.image ? (item.sideImage ? 0.3 : 0.4) : SIDE[item.kind ?? "tee"].width)), [items]);
-  const live = React.useRef({ active: null as number | null, size, reduced, count, openIndex: null as number | null, carouselIndex: 0, sideWidths });
-  live.current = { ...live.current, active, size, reduced, count, openIndex, sideWidths };
+  const pointer = React.useRef({
+    id: -1,
+    index: -1,
+    x: 0,
+    y: 0,
+    t: 0,
+    moved: false,
+    kind: "",
+    swipe: 0,
+    lastX: 0,
+    lastT: 0,
+    v: 0,
+  });
+
+  const restAngles = React.useMemo(
+    () => items.map((item) => (item.image && !item.sideImage ? REST_PHOTO : REST_SVG)),
+    [items]
+  );
+
+  const sideWidths = React.useMemo(
+    () =>
+      items.map((item) =>
+        item.image ? (item.sideImage ? 0.34 : 0.56) : SIDE[item.kind ?? "tee"].width
+      ),
+    [items]
+  );
+
+  const live = React.useRef({
+    active: null as number | null,
+    size,
+    reduced,
+    count,
+    openIndex: null as number | null,
+    carouselIndex: 0,
+    sideWidths,
+    restAngles,
+  });
+  live.current = {
+    ...live.current,
+    active,
+    size,
+    reduced,
+    count,
+    openIndex,
+    sideWidths,
+    restAngles,
+  };
 
   const carouselIndex = size.carousel ? (active ?? live.current.carouselIndex) : null;
 
@@ -578,40 +704,102 @@ export function ClothingRailHero({
     return () => media.removeEventListener("change", update);
   }, []);
 
-  React.useEffect(() => { setPlaying(autoplay); }, [autoplay]);
+  React.useEffect(() => {
+    setPlaying(autoplay);
+  }, [autoplay]);
+
+  // Reset active highlight cleanly if product inventory changes
+  React.useEffect(() => {
+    setActive((prev) => (prev !== null && prev >= count ? null : prev));
+    setOpenIndex((prev) => (prev !== null && prev >= count ? null : prev));
+  }, [count]);
 
   React.useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     const measure = (width: number) => {
-      const sideW = live.current.sideWidths.reduce((sum, w) => sum + w, 0) / Math.max(1, live.current.sideWidths.length);
-      const restK = footprint(1, REST, sideW) + GAP;
-      const activeK = footprint(1, 0, sideW) + GAP;
-      const fit = (width - 24) / (count * restK + (activeK - restK));
-      const carousel = fit < MIN_WIDE_H;
-      const h = carousel ? Math.min(CAROUSEL_H, Math.max(220, width * 0.86)) : Math.min(MAX_H, fit);
-      setSize((old) => (Math.abs(old.width - width) < 0.5 && old.carousel === carousel && Math.abs(old.h - h) < 0.5 ? old : { width, h: Math.round(h), carousel }));
+      if (width <= 0) return;
+      const n = Math.max(1, live.current.count);
+      const isMobile = width < MOBILE_BREAKPOINT;
+
+      if (isMobile) {
+        const h = Math.round(Math.min(CAROUSEL_H, Math.max(240, width * 0.85)));
+        setSize((old) =>
+          Math.abs(old.width - width) < 0.5 && old.carousel && Math.abs(old.h - h) < 0.5
+            ? old
+            : { width, trackWidth: width, h, carousel: true, scrollable: false }
+        );
+        return;
+      }
+
+      const avgSideW =
+        live.current.sideWidths.reduce((sum, w) => sum + w, 0) /
+        Math.max(1, live.current.sideWidths.length);
+      const avgRest =
+        live.current.restAngles.reduce((sum, r) => sum + r, 0) /
+        Math.max(1, live.current.restAngles.length);
+
+      const restK = footprint(1, avgRest, avgSideW, avgRest) + GAP;
+      const activeK = footprint(1, 0, avgSideW, avgRest) + GAP;
+      const fit = (width - 40) / (n * restK + (activeK - restK));
+      const h = Math.round(clamp(fit, MIN_RACK_H, MAX_H));
+
+      // Compute non-overlapping total width at healthy garment height `h`
+      const feetSum = live.current.sideWidths.reduce(
+        (sum, sw, idx) =>
+          sum + footprint(h, live.current.restAngles[idx] ?? REST_PHOTO, sw, live.current.restAngles[idx] ?? REST_PHOTO) + h * GAP,
+        0
+      );
+      const neededTrack = Math.ceil(feetSum + h * 0.42 + 64);
+      const scrollable = neededTrack > width;
+      const trackWidth = scrollable ? neededTrack : width;
+
+      setSize((old) =>
+        Math.abs(old.width - width) < 0.5 &&
+        !old.carousel &&
+        old.scrollable === scrollable &&
+        Math.abs(old.trackWidth - trackWidth) < 1 &&
+        Math.abs(old.h - h) < 0.5
+          ? old
+          : { width, trackWidth, h, carousel: false, scrollable }
+      );
     };
+
     measure(stage.clientWidth);
-    const observer = new ResizeObserver((entries) => { const box = entries[0]; if (box) measure(box.contentRect.width); });
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0];
+      if (box) measure(box.contentRect.width);
+    });
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [count]);
+  }, [count, sideWidths, restAngles]);
 
-  const targets = React.useCallback((h: number, width: number, carousel: boolean, front: number | null) => {
-    const feet = items.map((_, i) => footprint(h, i === front ? 0 : REST, sideWidths[i]) + h * GAP);
-    if (carousel) {
-      const centre = front ?? 0;
-      const xs = feet.map(() => 0);
-      xs[centre] = width / 2;
-      for (let i = centre + 1; i < feet.length; i++) xs[i] = (xs[i - 1] ?? 0) + ((feet[i - 1] ?? 0) + (feet[i] ?? 0)) / 2;
-      for (let i = centre - 1; i >= 0; i--) xs[i] = (xs[i + 1] ?? 0) - ((feet[i + 1] ?? 0) + (feet[i] ?? 0)) / 2;
-      return xs;
-    }
-    const total = feet.reduce((sum, f) => sum + f, 0);
-    let cursor = (width - total) / 2;
-    return feet.map((f) => { const x = cursor + f / 2; cursor += f; return x; });
-  }, [items, sideWidths]);
+  const targets = React.useCallback(
+    (h: number, width: number, trackWidth: number, carousel: boolean, front: number | null) => {
+      const feet = items.map((_, i) => {
+        const ra = restAngles[i] ?? REST_PHOTO;
+        return footprint(h, i === front ? 0 : ra, sideWidths[i], ra) + h * GAP;
+      });
+      if (carousel) {
+        const centre = front ?? 0;
+        const xs = feet.map(() => 0);
+        xs[centre] = width / 2;
+        for (let i = centre + 1; i < feet.length; i++)
+          xs[i] = (xs[i - 1] ?? 0) + ((feet[i - 1] ?? 0) + (feet[i] ?? 0)) / 2;
+        for (let i = centre - 1; i >= 0; i--)
+          xs[i] = (xs[i + 1] ?? 0) - ((feet[i + 1] ?? 0) + (feet[i] ?? 0)) / 2;
+        return xs;
+      }
+      const total = feet.reduce((sum, f) => sum + f, 0);
+      let cursor = Math.max(28, (trackWidth - total) / 2);
+      return feet.map((f) => {
+        const x = cursor + f / 2;
+        cursor += f;
+        return x;
+      });
+    },
+    [items, sideWidths, restAngles]
+  );
 
   const paint = React.useCallback((i: number) => {
     const s = sim.current;
@@ -619,12 +807,13 @@ export function ClothingRailHero({
     const w = h * ASPECT;
     const slot = slots.current[i];
     if (!slot) return;
-    const angle = s.turn[i] ?? REST;
+    const ra = live.current.restAngles[i] ?? REST_PHOTO;
+    const angle = s.turn[i] ?? ra;
     const swing = s.swing[i] ?? 0;
     slot.style.transform = `translate3d(${((s.x[i] ?? 0) - w / 2).toFixed(2)}px,0,0)`;
     const sw = swings.current[i];
     if (sw) sw.style.transform = `rotate(${swing.toFixed(3)}deg)`;
-    const e = clamp(1 - angle / REST, 0, 1);
+    const e = clamp(1 - angle / ra, 0, 1);
     const tu = turns.current[i];
     const sd = sides.current[i];
     if (tu) {
@@ -639,127 +828,215 @@ export function ClothingRailHero({
     const dr = drapes.current[i];
     if (dr) dr.style.setProperty("--drape", `${lag.toFixed(3)}deg`);
     const sh = shades.current[i];
-    if (sh) sh.style.setProperty("--shade", (1 - lambert(angle)).toFixed(3));
+    if (sh) {
+      const r = (angle * Math.PI) / 180;
+      const diffuse = Math.max(0, Math.sin(r) * 0.42 + Math.cos(r) * 0.91);
+      sh.style.setProperty("--shade", (1 - (0.66 + 0.34 * diffuse)).toFixed(3));
+    }
     const shadow = shadows.current[i];
-    if (shadow) shadow.style.transform = `translate3d(${(w * 0.05).toFixed(1)}px, ${(h * 0.035).toFixed(1)}px, 0) scaleX(${Math.max(0.12, Math.abs(Math.cos((angle * Math.PI) / 180))).toFixed(3)})`;
+    if (shadow)
+      shadow.style.transform = `translate3d(${(w * 0.04).toFixed(1)}px, ${(h * 0.03).toFixed(1)}px, 0) scaleX(${Math.max(0.18, Math.abs(Math.cos((angle * Math.PI) / 180))).toFixed(3)})`;
     const tag = tags.current[i];
-    if (tag) tag.style.transform = `rotate(${(-12 + (s.tag[i] ?? 0)).toFixed(2)}deg)`;
+    if (tag) tag.style.transform = `rotate(${(-10 + (s.tag[i] ?? 0)).toFixed(2)}deg)`;
   }, []);
 
-  const step = React.useCallback((now: number) => {
-    const s = sim.current;
-    const n = live.current.count;
-    const dt = s.last ? Math.min(0.034, (now - s.last) / 1000) : 1 / 60;
-    s.last = now;
-    const { h, width, carousel } = live.current.size;
-    let busy = false;
-    const sub = 2;
-    const sdt = dt / sub;
-    for (let k = 0; k < sub; k++) {
-      for (let i = 0; i < n; i++) {
-        const before = s.vx[i] ?? 0;
-        if (i !== s.drag) {
-          const restoring = now > s.free;
-          const stiff = restoring ? 130 : 0;
-          const damp = restoring ? 2 * Math.sqrt(130) * 0.86 : 3.2;
-          const ax = -stiff * ((s.x[i] ?? 0) - (s.tx[i] ?? 0)) - damp * before;
-          s.vx[i] = before + ax * sdt;
-          s.x[i] = (s.x[i] ?? 0) + (s.vx[i] ?? 0) * sdt;
+  const step = React.useCallback(
+    (now: number) => {
+      const s = sim.current;
+      const n = live.current.count;
+      const dt = s.last ? Math.min(0.034, (now - s.last) / 1000) : 1 / 60;
+      s.last = now;
+      const { h, trackWidth, carousel } = live.current.size;
+      let busy = false;
+      const sub = 2;
+      const sdt = dt / sub;
+      for (let k = 0; k < sub; k++) {
+        for (let i = 0; i < n; i++) {
+          const before = s.vx[i] ?? 0;
+          if (i !== s.drag) {
+            const restoring = now > s.free;
+            const stiff = restoring ? 130 : 0;
+            const damp = restoring ? 2 * Math.sqrt(130) * 0.86 : 3.2;
+            const ax = -stiff * ((s.x[i] ?? 0) - (s.tx[i] ?? 0)) - damp * before;
+            s.vx[i] = before + ax * sdt;
+            s.x[i] = (s.x[i] ?? 0) + (s.vx[i] ?? 0) * sdt;
+          }
+          const accel = ((s.vx[i] ?? 0) - before) / sdt;
+          const ta =
+            -150 * ((s.turn[i] ?? 0) - (s.tturn[i] ?? 0)) -
+            2 * Math.sqrt(150) * 0.78 * (s.vturn[i] ?? 0);
+          s.vturn[i] = (s.vturn[i] ?? 0) + ta * sdt;
+          s.turn[i] = (s.turn[i] ?? 0) + (s.vturn[i] ?? 0) * sdt;
+          const sa =
+            -24 * (s.swing[i] ?? 0) -
+            2.1 * (s.vswing[i] ?? 0) -
+            clamp(accel, -6000, 6000) * 0.0045;
+          s.vswing[i] = (s.vswing[i] ?? 0) + sa * sdt;
+          s.swing[i] = clamp((s.swing[i] ?? 0) + (s.vswing[i] ?? 0) * sdt, -12, 12);
+          const tagA =
+            -46 * ((s.tag[i] ?? 0) - (s.swing[i] ?? 0) * 0.6) -
+            3.4 * (s.vtag[i] ?? 0) -
+            (s.vswing[i] ?? 0) * 0.9;
+          s.vtag[i] = (s.vtag[i] ?? 0) + tagA * sdt;
+          s.tag[i] = clamp((s.tag[i] ?? 0) + (s.vtag[i] ?? 0) * sdt, -30, 30);
         }
-        const accel = ((s.vx[i] ?? 0) - before) / sdt;
-        const ta = -150 * ((s.turn[i] ?? 0) - (s.tturn[i] ?? 0)) - 2 * Math.sqrt(150) * 0.78 * (s.vturn[i] ?? 0);
-        s.vturn[i] = (s.vturn[i] ?? 0) + ta * sdt;
-        s.turn[i] = (s.turn[i] ?? 0) + (s.vturn[i] ?? 0) * sdt;
-        const sa = -24 * (s.swing[i] ?? 0) - 2.1 * (s.vswing[i] ?? 0) - clamp(accel, -6000, 6000) * 0.0045;
-        s.vswing[i] = (s.vswing[i] ?? 0) + sa * sdt;
-        s.swing[i] = clamp((s.swing[i] ?? 0) + (s.vswing[i] ?? 0) * sdt, -12, 12);
-        const tagA = -46 * ((s.tag[i] ?? 0) - (s.swing[i] ?? 0) * 0.6) - 3.4 * (s.vtag[i] ?? 0) - (s.vswing[i] ?? 0) * 0.9;
-        s.vtag[i] = (s.vtag[i] ?? 0) + tagA * sdt;
-        s.tag[i] = clamp((s.tag[i] ?? 0) + (s.vtag[i] ?? 0) * sdt, -30, 30);
-      }
-      for (let pass = 0; pass < 2; pass++) {
-        for (let i = 0; i < n - 1; i++) {
-          const a = s.x[i] ?? 0;
-          const b = s.x[i + 1] ?? 0;
-          const minGap = (footprint(h, s.turn[i] ?? REST, live.current.sideWidths[i]) + footprint(h, s.turn[i + 1] ?? REST, live.current.sideWidths[i + 1])) / 2 + h * 0.012;
-          const overlap = minGap - (b - a);
-          if (overlap <= 0) continue;
-          if (i === s.drag) s.x[i + 1] = b + overlap;
-          else if (i + 1 === s.drag) s.x[i] = a - overlap;
-          else { s.x[i] = a - overlap / 2; s.x[i + 1] = b + overlap / 2; }
-          const va = s.vx[i] ?? 0;
-          const vb = s.vx[i + 1] ?? 0;
-          if (va > vb) {
-            const shared = (va + vb) / 2;
-            if (i !== s.drag) s.vx[i] = shared;
-            if (i + 1 !== s.drag) s.vx[i + 1] = shared;
+        for (let pass = 0; pass < 2; pass++) {
+          for (let i = 0; i < n - 1; i++) {
+            const a = s.x[i] ?? 0;
+            const b = s.x[i + 1] ?? 0;
+            const raA = live.current.restAngles[i] ?? REST_PHOTO;
+            const raB = live.current.restAngles[i + 1] ?? REST_PHOTO;
+            const minGap =
+              (footprint(h, s.turn[i] ?? raA, live.current.sideWidths[i], raA) +
+                footprint(h, s.turn[i + 1] ?? raB, live.current.sideWidths[i + 1], raB)) /
+                2 +
+              h * 0.015;
+            const overlap = minGap - (b - a);
+            if (overlap <= 0) continue;
+            if (i === s.drag) s.x[i + 1] = b + overlap;
+            else if (i + 1 === s.drag) s.x[i] = a - overlap;
+            else {
+              s.x[i] = a - overlap / 2;
+              s.x[i + 1] = b + overlap / 2;
+            }
+            const va = s.vx[i] ?? 0;
+            const vb = s.vx[i + 1] ?? 0;
+            if (va > vb) {
+              const shared = (va + vb) / 2;
+              if (i !== s.drag) s.vx[i] = shared;
+              if (i + 1 !== s.drag) s.vx[i + 1] = shared;
+            }
+          }
+        }
+        if (!carousel && n > 0) {
+          const edge = 20;
+          const raFirst = live.current.restAngles[0] ?? REST_PHOTO;
+          const raLast = live.current.restAngles[n - 1] ?? REST_PHOTO;
+          const first =
+            edge + footprint(h, s.turn[0] ?? raFirst, live.current.sideWidths[0], raFirst) / 2;
+          const last =
+            trackWidth -
+            edge -
+            footprint(h, s.turn[n - 1] ?? raLast, live.current.sideWidths[n - 1], raLast) / 2;
+          if ((s.x[0] ?? 0) < first) {
+            s.x[0] = first;
+            s.vx[0] = Math.abs(s.vx[0] ?? 0) * 0.3;
+          }
+          if ((s.x[n - 1] ?? 0) > last) {
+            s.x[n - 1] = last;
+            s.vx[n - 1] = -Math.abs(s.vx[n - 1] ?? 0) * 0.3;
           }
         }
       }
-      if (!carousel && n > 0) {
-        const edge = h * 0.06;
-        const first = edge + footprint(h, s.turn[0] ?? REST, live.current.sideWidths[0]) / 2;
-        const last = width - edge - footprint(h, s.turn[n - 1] ?? REST, live.current.sideWidths[n - 1]) / 2;
-        if ((s.x[0] ?? 0) < first) { s.x[0] = first; s.vx[0] = Math.abs(s.vx[0] ?? 0) * 0.3; }
-        if ((s.x[n - 1] ?? 0) > last) { s.x[n - 1] = last; s.vx[n - 1] = -Math.abs(s.vx[n - 1] ?? 0) * 0.3; }
+      for (let i = 0; i < n; i++) {
+        paint(i);
+        if (
+          Math.abs(s.vx[i] ?? 0) > 0.4 ||
+          (now > s.free && Math.abs((s.x[i] ?? 0) - (s.tx[i] ?? 0)) > 0.25) ||
+          Math.abs((s.turn[i] ?? 0) - (s.tturn[i] ?? 0)) > 0.05 ||
+          Math.abs(s.vturn[i] ?? 0) > 0.05 ||
+          Math.abs(s.swing[i] ?? 0) > 0.02 ||
+          Math.abs(s.vswing[i] ?? 0) > 0.05 ||
+          Math.abs(s.tag[i] ?? 0) > 0.05 ||
+          Math.abs(s.vtag[i] ?? 0) > 0.08
+        )
+          busy = true;
       }
-    }
-    for (let i = 0; i < n; i++) {
-      paint(i);
-      if (Math.abs((s.vx[i] ?? 0)) > 0.4 || (now > s.free && Math.abs((s.x[i] ?? 0) - (s.tx[i] ?? 0)) > 0.25) || Math.abs((s.turn[i] ?? 0) - (s.tturn[i] ?? 0)) > 0.05 || Math.abs(s.vturn[i] ?? 0) > 0.05 || Math.abs(s.swing[i] ?? 0) > 0.02 || Math.abs(s.vswing[i] ?? 0) > 0.05 || Math.abs((s.tag[i] ?? 0)) > 0.05 || Math.abs(s.vtag[i] ?? 0) > 0.08) busy = true;
-    }
-    if (s.drag >= 0 || now < s.free) busy = true;
-    if (busy) s.raf = requestAnimationFrame(step);
-    else {
-      s.raf = 0; s.last = 0;
-      for (let i = 0; i < n; i++) { if (now > s.free) s.x[i] = s.tx[i] ?? 0; s.swing[i] = 0; s.vswing[i] = 0; s.tag[i] = 0; s.vtag[i] = 0; paint(i); }
-    }
-  }, [paint]);
+      if (s.drag >= 0 || now < s.free) busy = true;
+      if (busy) s.raf = requestAnimationFrame(step);
+      else {
+        s.raf = 0;
+        s.last = 0;
+        for (let i = 0; i < n; i++) {
+          if (now > s.free) s.x[i] = s.tx[i] ?? 0;
+          s.swing[i] = 0;
+          s.vswing[i] = 0;
+          s.tag[i] = 0;
+          s.vtag[i] = 0;
+          paint(i);
+        }
+      }
+    },
+    [paint]
+  );
 
   const kick = React.useCallback(() => {
     const s = sim.current;
     if (live.current.reduced) {
-      for (let i = 0; i < live.current.count; i++) { s.x[i] = s.tx[i] ?? 0; s.turn[i] = s.tturn[i] ?? REST; s.vx[i] = 0; s.vturn[i] = 0; s.swing[i] = 0; s.vswing[i] = 0; paint(i); }
+      for (let i = 0; i < live.current.count; i++) {
+        const ra = live.current.restAngles[i] ?? REST_PHOTO;
+        s.x[i] = s.tx[i] ?? 0;
+        s.turn[i] = s.tturn[i] ?? ra;
+        s.vx[i] = 0;
+        s.vturn[i] = 0;
+        s.swing[i] = 0;
+        s.vswing[i] = 0;
+        paint(i);
+      }
       return;
     }
-    if (!s.raf) { s.last = 0; s.raf = requestAnimationFrame(step); }
+    if (!s.raf) {
+      s.last = 0;
+      s.raf = requestAnimationFrame(step);
+    }
   }, [paint, step]);
 
-  const impulse = React.useCallback((i: number, amount: number) => {
-    const s = sim.current;
-    if (live.current.reduced || i < 0 || i >= live.current.count) return;
-    s.vswing[i] = (s.vswing[i] ?? 0) + amount;
-    kick();
-  }, [kick]);
+  const impulse = React.useCallback(
+    (i: number, amount: number) => {
+      const s = sim.current;
+      if (live.current.reduced || i < 0 || i >= live.current.count) return;
+      s.vswing[i] = (s.vswing[i] ?? 0) + amount;
+      kick();
+    },
+    [kick]
+  );
 
   React.useLayoutEffect(() => {
-    if (!size.width) return;
+    if (!size.width || count === 0) return;
     const s = sim.current;
     const front = size.carousel ? (active ?? live.current.carouselIndex) : active;
-    const xs = targets(size.h, size.width, size.carousel, front);
+    const xs = targets(size.h, size.width, size.trackWidth, size.carousel, front);
     const fresh = s.x.length !== count;
     for (let i = 0; i < count; i++) {
+      const ra = restAngles[i] ?? REST_PHOTO;
       s.tx[i] = (xs[i] ?? 0) + (size.carousel ? pointer.current.swipe : 0);
-      s.tturn[i] = i === front ? 0 : REST;
+      s.tturn[i] = i === front ? 0 : ra;
       if (fresh || reduced) {
-        s.x[i] = s.tx[i] ?? 0; s.vx[i] = 0; s.px[i] = 0;
-        s.turn[i] = s.tturn[i] ?? REST; s.vturn[i] = 0;
-        s.swing[i] = s.swing[i] ?? 0; s.vswing[i] = s.vswing[i] ?? 0; s.tag[i] = 0; s.vtag[i] = 0;
+        s.x[i] = s.tx[i] ?? 0;
+        s.vx[i] = 0;
+        s.px[i] = 0;
+        s.turn[i] = s.tturn[i] ?? ra;
+        s.vturn[i] = 0;
+        s.swing[i] = s.swing[i] ?? 0;
+        s.vswing[i] = s.vswing[i] ?? 0;
+        s.tag[i] = 0;
+        s.vtag[i] = 0;
       }
     }
-    if (fresh) { s.x.length = count; for (let i = 0; i < count; i++) paint(i); }
+    if (fresh) {
+      s.x.length = count;
+      for (let i = 0; i < count; i++) paint(i);
+    }
     kick();
-  }, [size, active, count, reduced, targets, paint, kick]);
+  }, [size, active, count, reduced, targets, paint, kick, restAngles]);
 
   const brushed = React.useRef(false);
   React.useEffect(() => {
-    if (!size.width || brushed.current || reduced) return;
+    if (!size.width || brushed.current || reduced || count === 0) return;
     brushed.current = true;
-    const timers = items.map((_, i) => window.setTimeout(() => impulse(i, 46 - i * 2.5), 120 + i * 55));
+    const timers = items.map((_, i) =>
+      window.setTimeout(() => impulse(i, 44 - i * 2), 120 + i * 50)
+    );
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [size.width, reduced, items, impulse]);
+  }, [size.width, reduced, items, count, impulse]);
 
-  React.useEffect(() => () => { cancelAnimationFrame(sim.current.raf); sim.current.raf = 0; }, []);
+  React.useEffect(
+    () => () => {
+      cancelAnimationFrame(sim.current.raf);
+      sim.current.raf = 0;
+    },
+    []
+  );
 
   React.useLayoutEffect(() => {
     if (openIndex !== null || lifted !== null || returnFocus.current === null) return;
@@ -768,15 +1045,42 @@ export function ClothingRailHero({
     slots.current[index]?.focus({ preventScroll: true });
   }, [openIndex, lifted]);
 
-  const choose = React.useCallback((index: number | null) => {
-    setActive((old) => {
-      if (old === index) return old;
-      if (index !== null) { impulse(index - 1, -30); impulse(index + 1, 30); }
-      if (old !== null && old !== index) { impulse(old - 1, 14); impulse(old + 1, -14); }
-      if (index !== null) live.current.carouselIndex = index;
-      return index;
-    });
-  }, [impulse]);
+  const choose = React.useCallback(
+    (index: number | null) => {
+      setActive((old) => {
+        if (old === index) return old;
+        if (index !== null) {
+          impulse(index - 1, -28);
+          impulse(index + 1, 28);
+        }
+        if (old !== null && old !== index) {
+          impulse(old - 1, 14);
+          impulse(old + 1, -14);
+        }
+        if (index !== null) live.current.carouselIndex = index;
+        return index;
+      });
+    },
+    [impulse]
+  );
+
+  // Ensure offscreen horizontally scrolled item comes into view smoothly on keyboard/scroll selection
+  React.useEffect(() => {
+    if (active === null || !size.scrollable || size.carousel) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const targetX = sim.current.tx[active];
+    if (typeof targetX !== "number") return;
+    const viewLeft = stage.scrollLeft;
+    const viewRight = viewLeft + stage.clientWidth;
+    const pad = 120;
+    if (targetX < viewLeft + pad || targetX > viewRight - pad) {
+      stage.scrollTo({
+        left: Math.max(0, targetX - stage.clientWidth / 2),
+        behavior: reduced ? "auto" : "smooth",
+      });
+    }
+  }, [active, size.scrollable, size.carousel, reduced]);
 
   const stop = React.useCallback(() => setPlaying(false), []);
 
@@ -792,14 +1096,17 @@ export function ClothingRailHero({
     return () => window.clearTimeout(timer);
   }, [playing, reduced, openIndex, count, interval, size.width, choose, active]);
 
-  const open = React.useCallback((index: number) => {
-    stop();
-    setActive(index);
-    setOpenIndex(index);
-    onOpenChange?.(index);
-  }, [onOpenChange, stop]);
+  const openInspect = React.useCallback(
+    (index: number) => {
+      stop();
+      setActive(index);
+      setOpenIndex(index);
+      onOpenChange?.(index);
+    },
+    [onOpenChange, stop]
+  );
 
-  const close = React.useCallback(() => {
+  const closeInspect = React.useCallback(() => {
     setOpenIndex(null);
     onOpenChange?.(null);
   }, [onOpenChange]);
@@ -808,7 +1115,7 @@ export function ClothingRailHero({
     const stage = stageRef.current;
     if (!stage) return null;
     const box = stage.getBoundingClientRect();
-    const x = clientX - box.left;
+    const x = clientX - box.left + stage.scrollLeft;
     const y = clientY - box.top;
     const { h } = live.current.size;
     if (y < 0 || y > h + 46) return null;
@@ -816,9 +1123,13 @@ export function ClothingRailHero({
     let best: number | null = null;
     let distance = Infinity;
     for (let i = 0; i < live.current.count; i++) {
-      const half = footprint(h, s.turn[i] ?? REST, live.current.sideWidths[i]) / 2 + 4;
+      const ra = live.current.restAngles[i] ?? REST_PHOTO;
+      const half = footprint(h, s.turn[i] ?? ra, live.current.sideWidths[i], ra) / 2 + 4;
       const d = Math.abs(x - (s.x[i] ?? 0));
-      if (d < half && d < distance) { best = i; distance = d; }
+      if (d < half && d < distance) {
+        best = i;
+        distance = d;
+      }
     }
     return best;
   }
@@ -836,37 +1147,54 @@ export function ClothingRailHero({
         if (stage.isConnected) stage.setPointerCapture(event.pointerId);
         if (!live.current.size.carousel && p.index >= 0) {
           s.drag = p.index;
-          s.grab = (event.clientX - stage.getBoundingClientRect().left) - (s.x[p.index] ?? 0);
+          s.grab =
+            event.clientX - stage.getBoundingClientRect().left + stage.scrollLeft - (s.x[p.index] ?? 0);
         }
       }
       if (p.moved) {
         const v = (event.clientX - p.lastX) / Math.max(1, now - p.lastT);
         p.v = p.v * 0.6 + v * 0.4;
-        p.lastX = event.clientX; p.lastT = now;
+        p.lastX = event.clientX;
+        p.lastT = now;
         if (s.drag >= 0) {
-          const x = event.clientX - stage.getBoundingClientRect().left - s.grab;
+          const x = event.clientX - stage.getBoundingClientRect().left + stage.scrollLeft - s.grab;
           s.vx[s.drag] = p.v * 1000;
           s.x[s.drag] = x;
           s.free = now + 900;
           kick();
         } else if (live.current.size.carousel) {
           p.swipe = dx;
-          const xs = targets(live.current.size.h, live.current.size.width, true, live.current.active ?? live.current.carouselIndex);
+          const xs = targets(
+            live.current.size.h,
+            live.current.size.width,
+            live.current.size.trackWidth,
+            true,
+            live.current.active ?? live.current.carouselIndex
+          );
           for (let i = 0; i < live.current.count; i++) s.tx[i] = (xs[i] ?? 0) + dx;
           kick();
         }
       }
       return;
     }
-    if (event.pointerType !== "mouse" || live.current.size.carousel || live.current.openIndex !== null) return;
+    if (event.pointerType !== "mouse" || live.current.size.carousel || live.current.openIndex !== null)
+      return;
     const hit = nearest(event.clientX, event.clientY);
     const current = live.current.active;
     if (current !== null && hit !== current) {
       const box = stage?.getBoundingClientRect();
-      const keep = box ? Math.abs(event.clientX - box.left - (s.x[current] ?? 0)) < footprint(live.current.size.h, 0) / 2 + 14 : false;
-      if (keep && (hit === null || Math.abs(event.clientY - (box?.top ?? 0)) < live.current.size.h + 40)) return;
+      const scrollL = stage?.scrollLeft ?? 0;
+      const keep = box
+        ? Math.abs(event.clientX - box.left + scrollL - (s.x[current] ?? 0)) <
+          footprint(live.current.size.h, 0, live.current.sideWidths[current], live.current.restAngles[current]) / 2 + 14
+        : false;
+      if (keep && (hit === null || Math.abs(event.clientY - (box?.top ?? 0)) < live.current.size.h + 40))
+        return;
     }
-    if (hit !== null) { stop(); choose(hit); }
+    if (hit !== null) {
+      stop();
+      choose(hit);
+    }
   };
 
   const onPointerDown = (event: React.PointerEvent) => {
@@ -874,7 +1202,19 @@ export function ClothingRailHero({
     const hit = nearest(event.clientX, event.clientY);
     const now = performance.now();
     pendingOpen.current = -1;
-    pointer.current = { id: event.pointerId, index: hit ?? -1, x: event.clientX, y: event.clientY, t: now, moved: false, kind: event.pointerType, swipe: 0, lastX: event.clientX, lastT: now, v: 0 };
+    pointer.current = {
+      id: event.pointerId,
+      index: hit ?? -1,
+      x: event.clientX,
+      y: event.clientY,
+      t: now,
+      moved: false,
+      kind: event.pointerType,
+      swipe: 0,
+      lastX: event.clientX,
+      lastT: now,
+      v: 0,
+    };
   };
 
   const finishPointer = (event: React.PointerEvent, cancelled: boolean) => {
@@ -908,22 +1248,37 @@ export function ClothingRailHero({
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
-    if (!keys.includes(event.key)) return;
+    if (!keys.includes(event.key) || count === 0) return;
     event.preventDefault();
     stop();
     const from = active ?? focusIndex;
-    const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 : clamp(from + (event.key === "ArrowRight" ? 1 : -1), 0, count - 1);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? count - 1
+          : clamp(from + (event.key === "ArrowRight" ? 1 : -1), 0, count - 1);
     setFocusIndex(next);
     choose(next);
     slots.current[next]?.focus({ preventScroll: true });
   };
 
-  const current = active === null ? null : items[active];
+  const scrollTrackBy = (dir: -1 | 1) => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.scrollBy({
+      left: dir * Math.round(stage.clientWidth * 0.65),
+      behavior: reduced ? "auto" : "smooth",
+    });
+  };
+
+  const currentIndex = size.carousel ? (active ?? carouselIndex ?? 0) : active;
+  const current = currentIndex !== null && items[currentIndex] ? items[currentIndex] : null;
   const h = size.h;
   const boxW = h * ASPECT;
   const railY = Math.round(h * 0.07) + 10;
   const railR = Math.max(3, Math.round((RAIL_R / VB_H) * h * 10) / 10);
-  const bottom = count ? Math.max(...items.map((item) => (item.image ? VB_H : SIDE[item.kind ?? "tee"].hem + 8))) / VB_H : 1;
+  const stageHeight = Math.round(railY + h + h * 0.05 + 14);
 
   return (
     <section
@@ -935,116 +1290,506 @@ export function ClothingRailHero({
       className={`relative isolate w-full overflow-hidden bg-background text-foreground ${className ?? ""}`}
     >
       <Defs uid={uid} />
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={{ background: "radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, var(--color-foreground) 7%, transparent), transparent 62%), linear-gradient(to bottom, transparent 55%, color-mix(in oklab, var(--color-foreground) 5%, transparent))" }} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(120% 70% at 18% 0%, color-mix(in oklab, var(--color-foreground) 7%, transparent), transparent 62%), linear-gradient(to bottom, transparent 55%, color-mix(in oklab, var(--color-foreground) 5%, transparent))",
+        }}
+      />
       {(eyebrow || heading) && (
         <header className="relative z-10 flex flex-col items-center gap-2 px-6 pt-8 text-center">
-          {eyebrow && <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-muted-foreground">{eyebrow}</p>}
-          {heading && <h2 className="text-balance text-2xl font-medium tracking-tight sm:text-3xl">{heading}</h2>}
+          {eyebrow && (
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#E85D3F]">
+              {eyebrow}
+            </p>
+          )}
+          {heading && (
+            <h2 className="font-display text-balance text-2xl font-bold uppercase tracking-tight sm:text-3xl">
+              {heading}
+            </h2>
+          )}
         </header>
       )}
 
-      <div
-        ref={stageRef}
-        data-stage
-        role="group"
-        aria-label={heading ?? "Clothing rail"}
-        className="relative mt-5 w-full touch-pan-y select-none"
-        style={{ height: Math.round(railY + h * bottom + h * 0.05 + 12), overflowX: "clip" }}
-        onPointerMove={onPointerMove}
-        onPointerDown={onPointerDown}
-        onPointerUp={(event) => finishPointer(event, false)}
-        onPointerCancel={(event) => finishPointer(event, true)}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse" && pointer.current.id < 0 && !size.carousel && !document.activeElement?.matches("[data-garment]:focus-visible")) choose(null); }}
-        onKeyDown={onKeyDown}
-      >
-        <div aria-hidden="true" data-rail className="pointer-events-none absolute inset-x-0 z-0" style={{ top: railY - railR, height: railR * 2 }}>
-          <div className="absolute inset-x-0 h-3 rounded-full bg-foreground/10 blur-[5px]" style={{ top: railR * 2 + 1 }} />
-          <div className="absolute inset-0 rounded-full" style={{ background: "linear-gradient(to bottom, color-mix(in oklab, var(--color-muted-foreground) 35%, white) 0%, white 18%, color-mix(in oklab, var(--color-muted-foreground) 70%, white) 38%, var(--color-muted-foreground) 62%, color-mix(in oklab, var(--color-muted-foreground) 55%, black) 100%)", boxShadow: "0 1px 0 color-mix(in oklab, var(--color-foreground) 18%, transparent)" }} />
-          <div className="absolute inset-0 rounded-full opacity-40 mix-blend-overlay" style={{ background: "repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklab, white 40%, transparent) 2px 3px, transparent 3px 7px)" }} />
-          {[0, 1].map((side) => (
-            <div key={side} className="absolute top-1/2 h-7 w-4 -translate-y-1/2 rounded-[3px]" style={{ [side ? "right" : "left"]: 6, background: "linear-gradient(to right, color-mix(in oklab, var(--color-muted-foreground) 60%, white), var(--color-muted-foreground) 55%, color-mix(in oklab, var(--color-muted-foreground) 60%, black))", boxShadow: "0 3px 6px color-mix(in oklab, var(--color-foreground) 18%, transparent)" }}>
-              <span className="absolute left-1/2 top-1 size-1 -translate-x-1/2 rounded-full bg-foreground/35" />
-              <span className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-foreground/35" />
-            </div>
-          ))}
+      {/* Loading / Error / Empty States */}
+      {loading && count === 0 ? (
+        <div
+          data-testid="studio-rack-loading"
+          className="relative mx-auto mt-6 flex h-72 max-w-[1440px] flex-col items-center justify-center px-6"
+        >
+          <div className="absolute inset-x-6 top-8 h-2.5 rounded-full bg-gradient-to-b from-stone-300 via-stone-100 to-stone-400" />
+          <div className="flex items-end justify-center gap-5 pt-10">
+            {[0, 1, 2, 3, 4].map((idx) => (
+              <div
+                key={idx}
+                className="h-44 w-24 animate-pulse rounded-2xl bg-[#EFE8DA] sm:h-52 sm:w-32"
+              />
+            ))}
+          </div>
+          <p className="mt-5 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            Loading live garments onto Studio Rack...
+          </p>
         </div>
-
-        {items.map((item, i) => {
-          const kind = item.kind ?? "tee";
-          const color = item.color ?? "var(--color-muted-foreground)";
-          const trim = item.trim ?? mix(color, -0.12);
-          const turned = active === i;
-          const mask = item.image ? `url("${item.image}")` : silhouetteMask(kind, "front");
-          const photoBox = hanger === "none" ? "inset-0" : "inset-x-0 bottom-0 top-[8%]";
-          return (
+      ) : error && count === 0 ? (
+        <div
+          data-testid="studio-rack-error"
+          className="relative mx-auto my-8 flex max-w-lg flex-col items-center gap-3 rounded-2xl border border-[#F2C6BB] bg-[#FFF4F1] px-6 py-8 text-center"
+        >
+          <p className="text-sm font-semibold text-[#9F2D15]">
+            Could not load products for the Studio Rack
+          </p>
+          <p className="text-xs text-[#7A3526]">{error}</p>
+          {onRetry && (
             <button
-              key={item.id}
-              ref={(node) => { slots.current[i] = node; }}
               type="button"
-              data-garment={i}
-              data-front={turned || undefined}
-              tabIndex={i === (active ?? focusIndex) ? 0 : -1}
-              aria-label={item.name}
-              aria-describedby={`${uid}-caption`}
-              aria-pressed={turned}
-              className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-              style={{ top: railY - (HOOK_TOP / VB_H) * h, width: boxW, height: h, zIndex: turned ? 30 : 10 + i, visibility: lifted === i ? "hidden" : undefined, transform: `translate3d(${((sim.current.x[i] ?? 0) - boxW / 2).toFixed(2)}px,0,0)` }}
-              onFocus={() => { setFocusIndex(i); if (pointer.current.id < 0) { stop(); choose(i); } }}
-              onClick={(event) => { const pending = pendingOpen.current; pendingOpen.current = -1; if (event.detail === 0 || pending === i) open(i); }}
+              onClick={onRetry}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#1C1917] px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#E85D3F] transition-colors cursor-pointer"
             >
-              <span ref={(node) => { swings.current[i] = node; }} className="absolute inset-0" style={{ transformOrigin: `50% ${(HOOK_TOP / VB_H) * 100}%` }}>
-                <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ filter: `blur(${Math.max(3, h * 0.022).toFixed(1)}px)` }}>
-                  <span ref={(node) => { shadows.current[i] = node; }} className={`absolute block bg-black opacity-[0.16] dark:opacity-60 ${item.image ? photoBox : "inset-0"}`} style={{ WebkitMask: `${mask} top center / contain no-repeat`, mask: `${mask} top center / contain no-repeat` }} />
-                </span>
-                {(item.sideImage || !item.image) && (
-                  <span ref={(node) => { sides.current[i] = node; }} data-face="side" className="absolute inset-0" style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(0deg)` }}>
-                    <SideHanger uid={uid} material={hanger} />
-                    {item.sideImage ? <Photo src={item.sideImage} alt="" full={hanger === "none"} /> : <SideArt uid={uid} kind={kind} color={color} trim={trim} />}
-                  </span>
-                )}
-                <span ref={(node) => { turns.current[i] = node; }} data-turn className="absolute inset-0 rounded-lg [transform-style:preserve-3d]" style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(${REST}deg)`, opacity: item.image && !item.sideImage ? 1 : 0 }}>
-                  {(["front", "back"] as const).map((side) => (
-                    <span key={side} data-face={side} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: side === "back" ? "rotateY(180deg)" : undefined, ["--garment-color" as string]: color, ["--garment-under" as string]: mix(color, -0.42) }}>
-                      <Hanger uid={uid} side={side} kind={item.image ? null : kind} material={hanger} />
-                      <span ref={side === "front" ? (node) => { drapes.current[i] = node; } : undefined} data-drape className="absolute inset-0 origin-top [transform:skewX(var(--drape,0deg))]" style={side === "back" ? { transform: "skewX(calc(var(--drape, 0deg) * -1))" } : undefined}>
-                        {item.image
-                          ? <Photo src={(side === "back" ? item.backImage : undefined) ?? item.image} alt="" full={hanger === "none"} />
-                          : <Fabric uid={uid} kind={kind} side={side} color={color} trim={trim} />}
-                        <span ref={side === "front" ? (node) => { shades.current[i] = node; } : undefined} className={`pointer-events-none absolute bg-black ${item.image ? photoBox : "inset-0"}`} style={{ opacity: "var(--shade, 0.2)", WebkitMask: `${item.image ? `url("${(side === "back" ? item.backImage : undefined) ?? item.image}")` : silhouetteMask(kind, side)} top center / contain no-repeat`, mask: `${item.image ? `url("${(side === "back" ? item.backImage : undefined) ?? item.image}")` : silhouetteMask(kind, side)} top center / contain no-repeat` }} />
-                      </span>
-                    </span>
-                  ))}
-                </span>
-                {item.tag && (
-                  <span ref={(node) => { tags.current[i] = node; }} aria-hidden="true" className="pointer-events-none absolute left-1/2 origin-top" style={{ top: (32 / VB_H) * h, transform: "rotate(-12deg)" }}>
-                    <span className="block h-[14px] w-px translate-x-[3px] bg-foreground/35" />
-                    <span className="block ml-[3px] -translate-x-1/2 whitespace-nowrap rounded-[3px] border border-foreground/10 bg-card px-1.5 pb-1 pt-2 text-[9px] font-semibold leading-none tracking-wide text-card-foreground shadow-[0_2px_6px_color-mix(in_oklab,var(--color-foreground)_18%,transparent)]">
-                      <span className="absolute left-1/2 top-[3px] size-[3px] -translate-x-1/2 rounded-full bg-foreground/30" />
-                      {item.tag}
-                    </span>
-                  </span>
-                )}
-              </span>
+              <RefreshCw className="size-3.5" /> Retry Catalog
             </button>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      ) : count === 0 ? (
+        <div
+          data-testid="studio-rack-empty"
+          className="relative mx-auto my-8 flex max-w-2xl flex-col items-center gap-4 px-6 py-10 text-center"
+        >
+          <div className="w-full max-w-xl h-2.5 rounded-full bg-gradient-to-b from-stone-300 via-stone-100 to-stone-400 shadow-xs mb-3" />
+          <div className="flex size-12 items-center justify-center rounded-full bg-[#FAF5EB] text-[#E85D3F] border border-[#EAE2D6]">
+            <Sparkles className="size-5" />
+          </div>
+          <p className="max-w-md text-sm text-muted-foreground leading-relaxed">{emptyMessage}</p>
+          {emptyAction}
+        </div>
+      ) : (
+        <div className="relative">
+          {/* Horizontal Scroll Chevrons when many published products exist */}
+          {size.scrollable && !size.carousel && (
+            <>
+              <button
+                type="button"
+                aria-label="Scroll rack left"
+                onClick={() => scrollTrackBy(-1)}
+                className="absolute left-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#1C1917] shadow-md backdrop-blur-sm hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Scroll rack right"
+                onClick={() => scrollTrackBy(1)}
+                className="absolute right-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#1C1917] shadow-md backdrop-blur-sm hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+              >
+                <ChevronRight className="size-5" />
+              </button>
+            </>
+          )}
 
-      {size.carousel && count > 1 && (
-        <div className="relative z-10 mt-1 flex justify-center gap-1.5" role="group" aria-label={labels.show}>
-          {items.map((item, i) => (
-            <button key={item.id} type="button" aria-label={`${labels.show} ${item.name}`} aria-current={carouselIndex === i} onClick={() => { stop(); choose(i); }} className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring ${carouselIndex === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25 hover:bg-foreground/45"}`} />
-          ))}
+          <div
+            ref={stageRef}
+            data-stage
+            role="group"
+            aria-label={heading ?? "Clothing rail"}
+            className={`relative mt-5 w-full touch-pan-y select-none ${
+              size.scrollable && !size.carousel
+                ? "overflow-x-auto pb-2"
+                : "overflow-x-clip"
+            }`}
+            style={{ height: stageHeight }}
+            onPointerMove={onPointerMove}
+            onPointerDown={onPointerDown}
+            onPointerUp={(event) => finishPointer(event, false)}
+            onPointerCancel={(event) => finishPointer(event, true)}
+            onPointerLeave={(event) => {
+              if (
+                event.pointerType === "mouse" &&
+                pointer.current.id < 0 &&
+                !size.carousel &&
+                !document.activeElement?.matches("[data-garment]:focus-visible")
+              )
+                choose(null);
+            }}
+            onKeyDown={onKeyDown}
+          >
+            <div
+              className="relative h-full"
+              style={{ width: size.scrollable && !size.carousel ? size.trackWidth : "100%" }}
+            >
+              {/* Steel Chrome Rail */}
+              <div
+                aria-hidden="true"
+                data-rail
+                className="pointer-events-none absolute inset-x-0 z-0"
+                style={{ top: railY - railR, height: railR * 2 }}
+              >
+                <div
+                  className="absolute inset-x-0 h-3 rounded-full bg-foreground/10 blur-[5px]"
+                  style={{ top: railR * 2 + 1 }}
+                />
+                <div
+                  className="absolute inset-0 rounded-full"
+                  style={{
+                    background:
+                      "linear-gradient(to bottom, color-mix(in oklab, var(--color-muted-foreground) 35%, white) 0%, white 18%, color-mix(in oklab, var(--color-muted-foreground) 70%, white) 38%, var(--color-muted-foreground) 62%, color-mix(in oklab, var(--color-muted-foreground) 55%, black) 100%)",
+                    boxShadow: "0 1px 0 color-mix(in oklab, var(--color-foreground) 18%, transparent)",
+                  }}
+                />
+                <div
+                  className="absolute inset-0 rounded-full opacity-40 mix-blend-overlay"
+                  style={{
+                    background:
+                      "repeating-linear-gradient(90deg, transparent 0 2px, color-mix(in oklab, white 40%, transparent) 2px 3px, transparent 3px 7px)",
+                  }}
+                />
+                {[0, 1].map((side) => (
+                  <div
+                    key={side}
+                    className="absolute top-1/2 h-7 w-4 -translate-y-1/2 rounded-[3px]"
+                    style={{
+                      [side ? "right" : "left"]: 6,
+                      background:
+                        "linear-gradient(to right, color-mix(in oklab, var(--color-muted-foreground) 60%, white), var(--color-muted-foreground) 55%, color-mix(in oklab, var(--color-muted-foreground) 60%, black))",
+                      boxShadow: "0 3px 6px color-mix(in oklab, var(--color-foreground) 18%, transparent)",
+                    }}
+                  >
+                    <span className="absolute left-1/2 top-1 size-1 -translate-x-1/2 rounded-full bg-foreground/35" />
+                    <span className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-foreground/35" />
+                  </div>
+                ))}
+              </div>
+
+              {items.map((item, i) => {
+                const kind = item.kind ?? "tee";
+                const color = item.color ?? "var(--color-muted-foreground)";
+                const trim = item.trim ?? mix(color, -0.12);
+                const ra = restAngles[i] ?? REST_PHOTO;
+                const turned = (size.carousel ? carouselIndex === i : active === i);
+                const mask = item.image ? undefined : silhouetteMask(kind, "front");
+                const photoBox = hanger === "none" ? "inset-0" : "inset-x-1.5 top-[14%] bottom-[3%]";
+                return (
+                  <button
+                    key={item.id}
+                    ref={(node) => {
+                      slots.current[i] = node;
+                    }}
+                    type="button"
+                    data-garment={i}
+                    data-product-id={item.id}
+                    data-front={turned || undefined}
+                    tabIndex={i === (active ?? focusIndex) ? 0 : -1}
+                    aria-label={item.name}
+                    aria-describedby={`${uid}-caption`}
+                    aria-pressed={turned}
+                    className="absolute left-0 cursor-pointer rounded-xl outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    style={{
+                      top: railY - (HOOK_TOP / VB_H) * h,
+                      width: boxW,
+                      height: h,
+                      zIndex: turned ? 30 : 10 + i,
+                      visibility: lifted === i ? "hidden" : undefined,
+                      transform: `translate3d(${((sim.current.x[i] ?? 0) - boxW / 2).toFixed(2)}px,0,0)`,
+                    }}
+                    onFocus={() => {
+                      setFocusIndex(i);
+                      if (pointer.current.id < 0) {
+                        stop();
+                        choose(i);
+                      }
+                    }}
+                    onClick={(event) => {
+                      const pending = pendingOpen.current;
+                      pendingOpen.current = -1;
+                      if (event.detail === 0 || pending === i) {
+                        if (onProductClick) {
+                          stop();
+                          onProductClick(item, i);
+                        } else {
+                          openInspect(i);
+                        }
+                      }
+                    }}
+                  >
+                    <span
+                      ref={(node) => {
+                        swings.current[i] = node;
+                      }}
+                      className="absolute inset-0"
+                      style={{ transformOrigin: `50% ${(HOOK_TOP / VB_H) * 100}%` }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{ filter: `blur(${Math.max(3, h * 0.022).toFixed(1)}px)` }}
+                      >
+                        <span
+                          ref={(node) => {
+                            shadows.current[i] = node;
+                          }}
+                          className={`absolute block bg-black opacity-[0.14] ${
+                            item.image ? `${photoBox} rounded-[14px]` : "inset-0"
+                          }`}
+                          style={
+                            mask
+                              ? {
+                                  WebkitMask: `${mask} top center / contain no-repeat`,
+                                  mask: `${mask} top center / contain no-repeat`,
+                                }
+                              : undefined
+                          }
+                        />
+                      </span>
+
+                      {(item.sideImage || !item.image) && (
+                        <span
+                          ref={(node) => {
+                            sides.current[i] = node;
+                          }}
+                          data-face="side"
+                          className="absolute inset-0"
+                          style={{ transform: `perspective(${PERSPECTIVE}px) rotateY(0deg)` }}
+                        >
+                          <SideHanger uid={uid} material={hanger} />
+                          {item.sideImage ? (
+                            <Photo src={item.sideImage} alt="" full={hanger === "none"} />
+                          ) : (
+                            <SideArt uid={uid} kind={kind} color={color} trim={trim} />
+                          )}
+                        </span>
+                      )}
+
+                      <span
+                        ref={(node) => {
+                          turns.current[i] = node;
+                        }}
+                        data-turn
+                        className="absolute inset-0 rounded-lg [transform-style:preserve-3d]"
+                        style={{
+                          transform: `perspective(${PERSPECTIVE}px) rotateY(${ra}deg)`,
+                          opacity: item.image && !item.sideImage ? 1 : 0,
+                        }}
+                      >
+                        {(["front", "back"] as const).map((side) => {
+                          const sidePhoto =
+                            side === "back" ? item.backImage ?? item.image : item.image;
+                          return (
+                            <span
+                              key={side}
+                              data-face={side}
+                              className="absolute inset-0 [backface-visibility:hidden]"
+                              style={{
+                                transform: side === "back" ? "rotateY(180deg)" : undefined,
+                                ["--garment-color" as string]: color,
+                                ["--garment-under" as string]: mix(color, -0.42),
+                              }}
+                            >
+                              <Hanger
+                                uid={uid}
+                                side={side}
+                                kind={item.image ? null : kind}
+                                material={hanger}
+                              />
+                              <span
+                                ref={
+                                  side === "front"
+                                    ? (node) => {
+                                        drapes.current[i] = node;
+                                      }
+                                    : undefined
+                                }
+                                data-drape
+                                className="absolute inset-0 origin-top [transform:skewX(var(--drape,0deg))]"
+                                style={
+                                  side === "back"
+                                    ? { transform: "skewX(calc(var(--drape, 0deg) * -1))" }
+                                    : undefined
+                                }
+                              >
+                                {item.image && sidePhoto ? (
+                                  <Photo
+                                    src={sidePhoto}
+                                    alt={side === "front" ? item.name : ""}
+                                    full={hanger === "none"}
+                                    discountBadge={side === "front" ? item.discountBadge : undefined}
+                                    sideLabel={
+                                      side === "back" && item.backImage ? labels.back : undefined
+                                    }
+                                  />
+                                ) : (
+                                  <Fabric
+                                    uid={uid}
+                                    kind={kind}
+                                    side={side}
+                                    color={color}
+                                    trim={trim}
+                                  />
+                                )}
+                                {!item.image && (
+                                  <span
+                                    ref={
+                                      side === "front"
+                                        ? (node) => {
+                                            shades.current[i] = node;
+                                          }
+                                        : undefined
+                                    }
+                                    className="pointer-events-none absolute inset-0 bg-black"
+                                    style={{
+                                      opacity: "var(--shade, 0.2)",
+                                      WebkitMask: `${silhouetteMask(kind, side)} top center / contain no-repeat`,
+                                      mask: `${silhouetteMask(kind, side)} top center / contain no-repeat`,
+                                    }}
+                                  />
+                                )}
+                              </span>
+                            </span>
+                          );
+                        })}
+                      </span>
+
+                      {item.tag && (
+                        <span
+                          ref={(node) => {
+                            tags.current[i] = node;
+                          }}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute left-1/2 origin-top z-20"
+                          style={{ top: (32 / VB_H) * h, transform: "rotate(-10deg)" }}
+                        >
+                          <span className="block h-[14px] w-px translate-x-[3px] bg-foreground/35" />
+                          <span className="block ml-[3px] -translate-x-1/2 whitespace-nowrap rounded-[4px] border border-foreground/15 bg-card px-2 pb-1 pt-2 text-[9px] font-bold leading-none tracking-wide text-card-foreground shadow-[0_3px_8px_color-mix(in_oklab,var(--color-foreground)_22%,transparent)]">
+                            <span className="absolute left-1/2 top-[3px] size-[3px] -translate-x-1/2 rounded-full bg-foreground/30" />
+                            <span>{item.priceText ?? item.tag}</span>
+                            {item.compareAtPriceText && (
+                              <span className="ml-1 text-[8px] font-normal text-muted-foreground line-through">
+                                {item.compareAtPriceText}
+                              </span>
+                            )}
+                          </span>
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {size.carousel && count > 1 && (
+            <div className="relative z-10 mt-1 flex items-center justify-center gap-1.5" role="group" aria-label={labels.show}>
+              {items.map((item, i) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`${labels.show} ${item.name}`}
+                  aria-current={carouselIndex === i}
+                  onClick={() => {
+                    stop();
+                    choose(i);
+                  }}
+                  className={`h-1.5 rounded-full outline-none transition-[width,background-color] duration-300 focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                    carouselIndex === i ? "w-6 bg-foreground" : "w-1.5 bg-foreground/25 hover:bg-foreground/45"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Active Garment Spotlight Bar (Name, Selling Price, Discount, Colors, Availability + View Product CTA) */}
+          <div className="relative z-10 flex flex-col items-center gap-4 px-4 sm:px-6 pb-8 pt-4 text-center">
+            <div id={`${uid}-caption`} aria-live="polite" className="min-h-[4.5rem] w-full max-w-2xl">
+              {current ? (
+                <div
+                  key={current.id}
+                  className="animate-in fade-in flex flex-col items-center gap-2 [animation-duration:260ms] motion-reduce:animate-none"
+                >
+                  <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                    <p className="font-display text-base sm:text-lg font-bold tracking-tight text-foreground">
+                      {current.name}
+                    </p>
+                    {(current.priceText || current.tag) && (
+                      <div className="inline-flex items-baseline gap-2">
+                        <span className="text-sm sm:text-base font-bold text-[#E85D3F]">
+                          {current.priceText ?? current.tag}
+                        </span>
+                        {current.compareAtPriceText && (
+                          <span className="text-xs text-muted-foreground line-through">
+                            {current.compareAtPriceText}
+                          </span>
+                        )}
+                        {current.discountBadge && (
+                          <span className="rounded-full bg-[#FFE8E0] px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
+                            {current.discountBadge}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Product Colours + Availability Row */}
+                  <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-muted-foreground">
+                    {current.colors && current.colors.length > 0 && (
+                      <div className="inline-flex items-center gap-1.5">
+                        <span className="uppercase tracking-[0.12em] font-semibold">Colours:</span>
+                        {current.colors.map((c) => (
+                          <span
+                            key={c.name}
+                            title={c.name}
+                            className="size-3.5 rounded-full border border-black/20 shadow-2xs"
+                            style={{ backgroundColor: c.hex }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {current.availabilityText && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F5EC] px-2.5 py-0.5 font-semibold text-[#059669]">
+                        <span className="size-1.5 rounded-full bg-[#059669]" />
+                        {current.availabilityText}
+                      </span>
+                    )}
+                  </div>
+
+                  {current.description && (
+                    <p className="mx-auto max-w-[48ch] text-xs sm:text-[13px] leading-relaxed text-muted-foreground line-clamp-2">
+                      {current.description}
+                    </p>
+                  )}
+
+                  {/* Primary Item Actions */}
+                  {currentIndex !== null && (
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">
+                      {onProductClick && (
+                        <button
+                          type="button"
+                          data-testid="rail-view-product"
+                          onClick={() => onProductClick(current, currentIndex)}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1917] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white shadow-sm hover:bg-[#E85D3F] transition-colors cursor-pointer"
+                        >
+                          <Eye className="size-3.5" />
+                          {viewProductLabel}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="rail-inspect-gallery"
+                        onClick={() => openInspect(currentIndex)}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#DFD6C7] bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C1917] hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+                      >
+                        <RotateCw className="size-3.5" />
+                        Front / Back &amp; Gallery
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm font-medium text-muted-foreground">{caption}</p>
+              )}
+            </div>
+            {action}
+          </div>
         </div>
       )}
-
-      <div className="relative z-10 flex flex-col items-center gap-4 px-6 pb-8 pt-4 text-center">
-        <div id={`${uid}-caption`} aria-live="polite" className="min-h-[3.25rem]">
-          <p key={current?.id ?? "caption"} className="animate-in fade-in text-sm font-medium [animation-duration:300ms] motion-reduce:animate-none">{current ? current.name : caption}</p>
-          {current?.description && <p key={`${current.id}-d`} className="mx-auto mt-1 max-w-[42ch] text-[13px] leading-relaxed text-muted-foreground">{current.description}</p>}
-        </div>
-        {action}
-      </div>
 
       {openIndex !== null && items[openIndex] && (
         <Detail
@@ -1058,14 +1803,31 @@ export function ClothingRailHero({
           renderDetailAction={renderDetailAction}
           source={() => turns.current[openIndex]?.getBoundingClientRect() ?? null}
           onLift={(lift) => setLifted(lift ? openIndex : null)}
-          onClose={() => { const index = openIndex; returnFocus.current = index; close(); impulse(index, (index % 2 ? 1 : -1) * 44); }}
+          onClose={() => {
+            const index = openIndex;
+            returnFocus.current = index;
+            closeInspect();
+            impulse(index, (index % 2 ? 1 : -1) * 44);
+          }}
         />
       )}
     </section>
   );
 }
 
-function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetailAction, source, onLift, onClose }: {
+function Detail({
+  uid,
+  item,
+  index,
+  total,
+  hanger,
+  labels,
+  reduced,
+  renderDetailAction,
+  source,
+  onLift,
+  onClose,
+}: {
   uid: string;
   item: RailGarment;
   index: number;
@@ -1083,13 +1845,33 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
   const spinRef = React.useRef<HTMLDivElement | null>(null);
   const closeRef = React.useRef<HTMLButtonElement | null>(null);
   const [side, setSide] = React.useState<"front" | "back">("front");
+  const [selectedFrontSrc, setSelectedFrontSrc] = React.useState<string | undefined>(item.image);
   const [shown, setShown] = React.useState(false);
-  const angle = React.useRef({ value: 0, target: 0, velocity: 0, raf: 0, last: 0, dragging: false, startX: 0, startAngle: 0 });
+  const angle = React.useRef({
+    value: 0,
+    target: 0,
+    velocity: 0,
+    raf: 0,
+    last: 0,
+    dragging: false,
+    startX: 0,
+    startAngle: 0,
+  });
   const closing = React.useRef(false);
   const kind = item.kind ?? "tee";
   const color = item.color ?? "var(--color-muted-foreground)";
   const trim = item.trim ?? mix(color, -0.12);
   const titleId = `${uid}-detail-title`;
+
+  React.useEffect(() => {
+    setSelectedFrontSrc(item.image);
+  }, [item.image]);
+
+  const gallery = React.useMemo(() => {
+    const list = item.galleryImages && item.galleryImages.length > 0 ? item.galleryImages : [];
+    if (list.length > 0) return list;
+    return [item.image, item.backImage].filter(Boolean) as string[];
+  }, [item.galleryImages, item.image, item.backImage]);
 
   const spin = React.useCallback(() => {
     const a = angle.current;
@@ -1101,21 +1883,34 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
       a.velocity += accel * dt;
       a.value += a.velocity * dt;
       if (node) node.style.transform = `rotateY(${a.value.toFixed(2)}deg)`;
-      if (Math.abs(a.value - a.target) < 0.05 && Math.abs(a.velocity) < 0.05) { a.value = a.target; if (node) node.style.transform = `rotateY(${a.value}deg)`; a.raf = 0; a.last = 0; return; }
+      if (Math.abs(a.value - a.target) < 0.05 && Math.abs(a.velocity) < 0.05) {
+        a.value = a.target;
+        if (node) node.style.transform = `rotateY(${a.value}deg)`;
+        a.raf = 0;
+        a.last = 0;
+        return;
+      }
       a.raf = requestAnimationFrame(loop);
     };
-    if (reduced) { a.value = a.target; if (node) node.style.transform = `rotateY(${a.value}deg)`; return; }
+    if (reduced) {
+      a.value = a.target;
+      if (node) node.style.transform = `rotateY(${a.value}deg)`;
+      return;
+    }
     if (!a.raf) a.raf = requestAnimationFrame(loop);
   }, [reduced]);
 
-  const turnTo = React.useCallback((next: "front" | "back") => {
-    const a = angle.current;
-    const base = Math.round(a.value / 360) * 360;
-    a.target = base + (next === "back" ? 180 : 0);
-    if (Math.abs(a.target - a.value) > 180) a.target -= 360 * Math.sign(a.target - a.value);
-    setSide(next);
-    spin();
-  }, [spin]);
+  const turnTo = React.useCallback(
+    (next: "front" | "back") => {
+      const a = angle.current;
+      const base = Math.round(a.value / 360) * 360;
+      a.target = base + (next === "back" ? 180 : 0);
+      if (Math.abs(a.target - a.value) > 180) a.target -= 360 * Math.sign(a.target - a.value);
+      setSide(next);
+      spin();
+    },
+    [spin]
+  );
 
   React.useLayoutEffect(() => {
     const figure = figureRef.current;
@@ -1131,14 +1926,26 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
       const dy = from.top - to.top;
       const lift = Math.min(90, Math.abs(dy) * 0.25 + 30);
       onLift(true);
-      animation = figure.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
-        { transform: `translate(${dx * 0.4}px, ${dy * 0.4 - lift}px) scale(${(scale + 1) / 2 * 1.03}) rotate(${dx > 0 ? -2.5 : 2.5}deg)`, offset: 0.5 },
-        { transform: "none" },
-      ], { duration: 680, easing: "cubic-bezier(.22,.85,.3,1)" });
+      animation = figure.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+          {
+            transform: `translate(${dx * 0.4}px, ${dy * 0.4 - lift}px) scale(${((scale + 1) / 2) * 1.03}) rotate(${dx > 0 ? -2.5 : 2.5}deg)`,
+            offset: 0.5,
+          },
+          { transform: "none" },
+        ],
+        { duration: 680, easing: "cubic-bezier(.22,.85,.3,1)" }
+      );
     }
     const raf = requestAnimationFrame(() => setShown(true));
-    return () => { cancelAnimationFrame(raf); animation?.cancel(); document.body.style.overflow = overflow; cancelAnimationFrame(angle.current.raf); onLift(false); };
+    return () => {
+      cancelAnimationFrame(raf);
+      animation?.cancel();
+      document.body.style.overflow = overflow;
+      cancelAnimationFrame(angle.current.raf);
+      onLift(false);
+    };
   }, [source, reduced, onLift]);
 
   const dismiss = React.useCallback(() => {
@@ -1147,16 +1954,22 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
     setShown(false);
     const figure = figureRef.current;
     const to = source();
-    if (!figure || !to || reduced || to.width === 0) { onClose(); return; }
+    if (!figure || !to || reduced || to.width === 0) {
+      onClose();
+      return;
+    }
     const from = figure.getBoundingClientRect();
     const scale = to.height / from.height;
     const dx = to.left + to.width / 2 - (from.left + from.width / 2);
     const dy = to.top - from.top;
-    const animation = figure.animate([
-      { transform: "none" },
-      { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 30}px) scale(${(scale + 1) / 2})`, offset: 0.55 },
-      { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
-    ], { duration: 560, easing: "cubic-bezier(.45,0,.55,1)", fill: "forwards" });
+    const animation = figure.animate(
+      [
+        { transform: "none" },
+        { transform: `translate(${dx * 0.6}px, ${dy * 0.6 - 30}px) scale(${(scale + 1) / 2})`, offset: 0.55 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})` },
+      ],
+      { duration: 560, easing: "cubic-bezier(.45,0,.55,1)", fill: "forwards" }
+    );
     animation.onfinish = () => onClose();
   }, [source, reduced, onClose]);
 
@@ -1164,77 +1977,298 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
     const onKey = (event: KeyboardEvent) => {
       const dialog = dialogRef.current;
       if (!dialog || dialog.contains(event.target as Node)) return;
-      if (event.key === "Escape") { event.preventDefault(); dismiss(); }
-      else if (event.key === "ArrowLeft" || event.key === "ArrowRight") turnTo(side === "front" ? "back" : "front");
-      else if (event.key === "Tab") { const first = dialog.querySelector("button"); if (first) { event.preventDefault(); first.focus(); } }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dismiss();
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        turnTo(side === "front" ? "back" : "front");
+      } else if (event.key === "Tab") {
+        const first = dialog.querySelector("button");
+        if (first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [dismiss, turnTo, side]);
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Escape") { event.preventDefault(); dismiss(); return; }
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") { turnTo(side === "front" ? "back" : "front"); return; }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      dismiss();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      turnTo(side === "front" ? "back" : "front");
+      return;
+    }
     if (event.key !== "Tab") return;
-    const controls = [...(dialogRef.current?.querySelectorAll("button") ?? [])].filter((node) => !node.disabled);
+    const controls = [...(dialogRef.current?.querySelectorAll("button") ?? [])].filter(
+      (node) => !node.disabled
+    );
     const first = controls[0];
     const last = controls.at(-1);
     if (!first || !last) return;
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   };
 
+  const frontPhoto = selectedFrontSrc ?? item.image;
+  const backPhoto = item.backImage ?? frontPhoto;
+
   const stage = (
-    <div ref={figureRef} className="relative mx-auto aspect-[200/310] h-[min(62vh,560px)] max-h-full origin-top">
-      <div aria-hidden="true" className="absolute left-1/2 h-[40vh] w-[3px] -translate-x-1/2 rounded-full" style={{ background: "linear-gradient(to right, color-mix(in oklab, var(--color-muted-foreground) 50%, white), var(--color-muted-foreground), color-mix(in oklab, var(--color-muted-foreground) 50%, black))", top: `calc(-40vh + ${(HOOK_TOP / VB_H) * 100}%)` }} />
+    <div ref={figureRef} className="relative mx-auto aspect-[200/310] h-[min(60vh,520px)] max-h-full origin-top">
+      <div
+        aria-hidden="true"
+        className="absolute left-1/2 h-[40vh] w-[3px] -translate-x-1/2 rounded-full"
+        style={{
+          background:
+            "linear-gradient(to right, color-mix(in oklab, var(--color-muted-foreground) 50%, white), var(--color-muted-foreground), color-mix(in oklab, var(--color-muted-foreground) 50%, black))",
+          top: `calc(-40vh + ${(HOOK_TOP / VB_H) * 100}%)`,
+        }}
+      />
       <div
         className="absolute inset-0 cursor-grab touch-pan-y active:cursor-grabbing"
         style={{ perspective: "1400px" }}
-        onPointerDown={(event) => { const a = angle.current; a.dragging = true; a.startX = event.clientX; a.startAngle = a.value; cancelAnimationFrame(a.raf); a.raf = 0; a.last = 0; event.currentTarget.setPointerCapture(event.pointerId); }}
-        onPointerMove={(event) => { const a = angle.current; if (!a.dragging) return; a.value = clamp(a.startAngle + (event.clientX - a.startX) * 0.45, a.startAngle - 220, a.startAngle + 220); if (spinRef.current) spinRef.current.style.transform = `rotateY(${a.value.toFixed(2)}deg)`; }}
-        onPointerUp={() => { const a = angle.current; if (!a.dragging) return; a.dragging = false; const facing = (((a.value % 360) + 360) % 360); turnTo(facing > 90 && facing < 270 ? "back" : "front"); }}
-        onPointerCancel={() => { angle.current.dragging = false; turnTo(side); }}
+        onPointerDown={(event) => {
+          const a = angle.current;
+          a.dragging = true;
+          a.startX = event.clientX;
+          a.startAngle = a.value;
+          cancelAnimationFrame(a.raf);
+          a.raf = 0;
+          a.last = 0;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          const a = angle.current;
+          if (!a.dragging) return;
+          a.value = clamp(
+            a.startAngle + (event.clientX - a.startX) * 0.45,
+            a.startAngle - 220,
+            a.startAngle + 220
+          );
+          if (spinRef.current) spinRef.current.style.transform = `rotateY(${a.value.toFixed(2)}deg)`;
+        }}
+        onPointerUp={() => {
+          const a = angle.current;
+          if (!a.dragging) return;
+          a.dragging = false;
+          const facing = ((a.value % 360) + 360) % 360;
+          turnTo(facing > 90 && facing < 270 ? "back" : "front");
+        }}
+        onPointerCancel={() => {
+          angle.current.dragging = false;
+          turnTo(side);
+        }}
       >
         <div ref={spinRef} className="absolute inset-0 [transform-style:preserve-3d]">
-          {(["front", "back"] as const).map((face) => (
-            <div key={face} className="absolute inset-0 [backface-visibility:hidden]" style={{ transform: face === "back" ? "rotateY(180deg)" : undefined, ["--garment-color" as string]: color, ["--garment-under" as string]: mix(color, -0.42) }}>
-              <Hanger uid={uid} side={face} kind={item.image ? null : kind} material={hanger} />
-              {item.image
-                ? <Photo src={(face === "back" ? item.backImage : undefined) ?? item.image} alt={face === "front" ? item.name : ""} full={hanger === "none"} />
-                : <Fabric uid={uid} kind={kind} side={face} color={color} trim={trim} />}
-            </div>
-          ))}
+          {(["front", "back"] as const).map((face) => {
+            const facePhoto = face === "back" ? backPhoto : frontPhoto;
+            return (
+              <div
+                key={face}
+                className="absolute inset-0 [backface-visibility:hidden]"
+                style={{
+                  transform: face === "back" ? "rotateY(180deg)" : undefined,
+                  ["--garment-color" as string]: color,
+                  ["--garment-under" as string]: mix(color, -0.42),
+                }}
+              >
+                <Hanger
+                  uid={uid}
+                  side={face}
+                  kind={facePhoto ? null : kind}
+                  material={hanger}
+                />
+                {facePhoto ? (
+                  <Photo
+                    src={facePhoto}
+                    alt={face === "front" ? item.name : ""}
+                    full={hanger === "none"}
+                    discountBadge={face === "front" ? item.discountBadge : undefined}
+                  />
+                ) : (
+                  <Fabric uid={uid} kind={kind} side={face} color={color} trim={trim} />
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
   );
 
   return createPortal(
-    <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-6 text-foreground" onKeyDown={onKeyDown}>
-      <div aria-hidden="true" className={`absolute inset-0 bg-background/90 backdrop-blur-xl transition-opacity duration-300 motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`} onClick={dismiss} />
-      <button ref={closeRef} type="button" onClick={dismiss} className={`absolute right-5 top-5 z-10 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium tracking-wide text-muted-foreground outline-none transition-[opacity,color] duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${shown ? "opacity-100" : "opacity-0"}`}>
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-6 text-foreground"
+      onKeyDown={onKeyDown}
+    >
+      <div
+        aria-hidden="true"
+        className={`absolute inset-0 bg-background/90 backdrop-blur-xl transition-opacity duration-300 motion-reduce:transition-none ${
+          shown ? "opacity-100" : "opacity-0"
+        }`}
+        onClick={dismiss}
+      />
+      <button
+        ref={closeRef}
+        type="button"
+        onClick={dismiss}
+        className={`absolute right-5 top-5 z-10 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground outline-none transition-[opacity,color] duration-300 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none cursor-pointer ${
+          shown ? "opacity-100" : "opacity-0"
+        }`}
+      >
         {labels.close}
         <X className="size-3.5" aria-hidden="true" />
       </button>
-      <div className="relative grid w-full max-w-5xl items-center gap-10 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+
+      <div className="relative grid w-full max-w-5xl items-center gap-8 pt-10 md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         {stage}
-        <div className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"}`}>
-          <p className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">{String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</p>
-          <h3 id={titleId} className="text-2xl font-medium tracking-tight sm:text-3xl">{item.name}</h3>
-          {item.description && <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>}
+        <div
+          className={`flex flex-col gap-4 text-center transition-[opacity,transform] delay-150 duration-500 motion-reduce:transition-none md:text-left ${
+            shown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+            <span className="font-mono text-[11px] tracking-[0.2em] text-muted-foreground">
+              {String(index + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}
+            </span>
+            {item.availabilityText && (
+              <span className="rounded-full bg-[#E3F5EC] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#059669]">
+                {item.availabilityText}
+              </span>
+            )}
+          </div>
+
+          <h3 id={titleId} className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            {item.name}
+          </h3>
+
+          {(item.priceText || item.tag) && (
+            <div className="flex flex-wrap items-baseline justify-center gap-2.5 md:justify-start">
+              <span className="font-display text-2xl font-bold text-[#E85D3F]">
+                {item.priceText ?? item.tag}
+              </span>
+              {item.compareAtPriceText && (
+                <span className="text-sm text-muted-foreground line-through">
+                  {item.compareAtPriceText}
+                </span>
+              )}
+              {item.discountBadge && (
+                <span className="rounded-full bg-[#FFE8E0] px-2.5 py-0.5 text-xs font-bold text-[#C2410C]">
+                  {item.discountBadge}
+                </span>
+              )}
+            </div>
+          )}
+
+          {item.description && (
+            <p className="text-sm leading-relaxed text-muted-foreground">{item.description}</p>
+          )}
+
+          {item.colors && item.colors.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 md:justify-start">
+              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                Colours:
+              </span>
+              {item.colors.map((c) => (
+                <span
+                  key={c.name}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium"
+                >
+                  <span
+                    className="size-3 rounded-full border border-black/20"
+                    style={{ backgroundColor: c.hex }}
+                  />
+                  {c.name}
+                </span>
+              ))}
+            </div>
+          )}
+
           {item.details && item.details.length > 0 && (
             <ul className="flex flex-wrap justify-center gap-2 md:justify-start">
-              {item.details.map((detail) => <li key={detail} className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{detail}</li>)}
+              {item.details.map((detail) => (
+                <li
+                  key={detail}
+                  className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground"
+                >
+                  {detail}
+                </li>
+              ))}
             </ul>
           )}
-          <div role="group" aria-label={`${labels.front} / ${labels.back}`} className="mt-2 inline-flex justify-center gap-6 md:justify-start">
+
+          <div
+            role="group"
+            aria-label={`${labels.front} / ${labels.back}`}
+            className="mt-1 inline-flex justify-center gap-6 md:justify-start"
+          >
             {(["front", "back"] as const).map((face) => (
-              <button key={face} type="button" aria-pressed={side === face} onClick={() => turnTo(face)} className={`relative pb-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${side === face ? "text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              <button
+                key={face}
+                type="button"
+                aria-pressed={side === face}
+                onClick={() => turnTo(face)}
+                className={`relative pb-1.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring cursor-pointer ${
+                  side === face ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
                 {face === "front" ? labels.front : labels.back}
-                <span aria-hidden="true" className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${side === face ? "scale-x-100" : "scale-x-0"}`} />
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-0 bottom-0 h-px origin-left bg-foreground transition-transform duration-300 motion-reduce:transition-none ${
+                    side === face ? "scale-x-100" : "scale-x-0"
+                  }`}
+                />
               </button>
             ))}
           </div>
+
+          {/* Admin-Uploaded Multi-Image Gallery Strip */}
+          {gallery.length > 1 && (
+            <div className="space-y-1.5 pt-1">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
+                Product Gallery ({gallery.length} Photos)
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 md:justify-start">
+                {gallery.map((url, idx) => (
+                  <button
+                    key={`${url}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedFrontSrc(url);
+                      turnTo("front");
+                    }}
+                    className={`h-14 w-12 overflow-hidden rounded-lg border-2 bg-white p-0.5 transition-all cursor-pointer ${
+                      frontPhoto === url && side === "front"
+                        ? "border-[#E85D3F] scale-105"
+                        : "border-border hover:border-foreground"
+                    }`}
+                  >
+                    <img
+                      src={url}
+                      alt={`${item.name} gallery ${idx + 1}`}
+                      className="size-full object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {renderDetailAction && (
             <div className="pt-2 flex flex-wrap justify-center gap-3 md:justify-start">
               {renderDetailAction(item, dismiss)}
@@ -1243,7 +2277,7 @@ function Detail({ uid, item, index, total, hanger, labels, reduced, renderDetail
         </div>
       </div>
     </div>,
-    document.body,
+    document.body
   );
 }
 

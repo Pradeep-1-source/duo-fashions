@@ -67,6 +67,7 @@ export interface Product {
   size_stock?: Record<string, number>;
   card_bg?: string;
   print_style?: string;
+  is_active?: boolean;
   images: ProductImage[];
   variants?: ProductVariant[];
   created_at?: string;

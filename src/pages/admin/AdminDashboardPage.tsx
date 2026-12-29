@@ -51,13 +51,15 @@ const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const {
-    products,
+    adminProducts,
     categories,
     orders,
     shippingRules,
     siteSettings,
+    refreshAdminProducts,
     refreshOrders,
     saveProduct,
+    toggleProductPublish,
     deleteProduct,
     saveCategory,
     deleteCategory,
@@ -110,6 +112,7 @@ export function AdminDashboardPage() {
           return;
         }
         setAuthorized(true);
+        refreshAdminProducts();
         refreshOrders();
         return;
       }
@@ -120,10 +123,11 @@ export function AdminDashboardPage() {
         return;
       }
       setAuthorized(true);
+      refreshAdminProducts();
       refreshOrders();
     }
     checkAuth();
-  }, [navigate, refreshOrders]);
+  }, [navigate, refreshAdminProducts, refreshOrders]);
 
   const handleLogout = async () => {
     const supabase = getSupabaseClient();
@@ -144,12 +148,12 @@ export function AdminDashboardPage() {
     return {
       totalOrders: orders.length,
       totalRevenue,
-      totalProducts: products.length,
+      totalProducts: adminProducts.length,
       pendingOrders,
       customOrders,
       uniqueCustomers,
     };
-  }, [orders, products]);
+  }, [orders, adminProducts]);
 
   const customOrderItems = useMemo(() => {
     const rows: Array<{
@@ -190,6 +194,7 @@ export function AdminDashboardPage() {
       is_featured: false,
       is_trending: false,
       is_new_arrival: true,
+      is_active: true,
       stock_quantity: 100,
       available_colors: [
         { name: 'Jet Black', hex: '#18181B' },
@@ -396,6 +401,8 @@ export function AdminDashboardPage() {
       is_featured: editingProduct.is_featured ?? false,
       is_trending: editingProduct.is_trending ?? false,
       is_new_arrival: editingProduct.is_new_arrival ?? true,
+      is_active: editingProduct.is_active ?? true,
+      created_at: editingProduct.created_at || new Date().toISOString(),
       stock_quantity: Number(editingProduct.stock_quantity ?? 50),
       available_colors: colors,
       available_sizes: sizes,
@@ -1144,6 +1151,19 @@ export function AdminDashboardPage() {
                   <label className="inline-flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
+                      checked={editingProduct.is_active ?? true}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          is_active: e.target.checked,
+                        })
+                      }
+                    />
+                    <span className="font-bold text-[#059669]">Published (Live on Storefront & Studio Rack)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
                       checked={editingProduct.is_customizable ?? true}
                       onChange={(e) =>
                         setEditingProduct({
@@ -1222,12 +1242,13 @@ export function AdminDashboardPage() {
                     <th className="p-4">Colours & Sizes</th>
                     <th className="p-4">Stock / Weight</th>
                     <th className="p-4">Price</th>
+                    <th className="p-4">Status</th>
                     <th className="p-4">Gallery</th>
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#EDE6DA]">
-                  {products.map((p) => (
+                  {adminProducts.map((p) => (
                     <tr key={p.id}>
                       <td className="p-4 font-medium flex items-center gap-3">
                         <img
@@ -1260,7 +1281,28 @@ export function AdminDashboardPage() {
                         <p className="font-bold text-[#059669]">{p.stock_quantity} pcs</p>
                         <p className="text-[11px] text-[#6B7280]">{p.weight_grams}g</p>
                       </td>
-                      <td className="p-4 font-semibold">₹{p.price.toLocaleString('en-IN')}</td>
+                      <td className="p-4 font-semibold">
+                        ₹{p.price.toLocaleString('en-IN')}
+                        {p.compare_at_price && p.compare_at_price > p.price && (
+                          <span className="block text-[10px] text-[#6B7280] line-through">
+                            ₹{p.compare_at_price.toLocaleString('en-IN')}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-4">
+                        <button
+                          type="button"
+                          data-testid={`toggle-publish-${p.id}`}
+                          onClick={() => toggleProductPublish(p.id, !(p.is_active !== false))}
+                          className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer transition-colors ${
+                            p.is_active !== false
+                              ? 'bg-[#E3F5EC] text-[#059669] hover:bg-[#d0eedf]'
+                              : 'bg-[#F3EFE6] text-[#6B7280] hover:bg-[#E5DDD0]'
+                          }`}
+                        >
+                          {p.is_active !== false ? 'Published' : 'Draft (Hidden)'}
+                        </button>
+                      </td>
                       <td className="p-4 text-[#4B5563]">{p.images.length} photos</td>
                       <td className="p-4 text-right space-x-2">
                         <button
@@ -1412,7 +1454,7 @@ export function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {categories.map((cat) => {
-                const count = products.filter((p) => p.category_slug === cat.slug).length;
+                const count = adminProducts.filter((p) => p.category_slug === cat.slug).length;
                 return (
                   <div
                     key={cat.id}

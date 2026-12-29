@@ -10,7 +10,7 @@ import ClothingRailHero, { type GarmentKind, type RailGarment } from '@/componen
 import { Product } from '../types';
 
 export function HomePage() {
-  const { products, categories } = useStore();
+  const { products, categories, loading, catalogError, refreshCatalog } = useStore();
   const navigate = useNavigate();
   const [bulkSubmitted, setBulkSubmitted] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
@@ -31,26 +31,55 @@ export function HomePage() {
     const kindBySlug = (p: Product): GarmentKind => {
       if (p.category_slug === 'corporate-t-shirts') return 'shirt';
       if (p.category_slug === 'college-t-shirts') return 'hoodie';
-      if (p.fit === 'oversized' && p.weight_grams >= 250) return 'tee';
       if (p.category_slug === 'plain-t-shirts') return 'knit';
       return 'tee';
     };
 
-    const source = products.slice(0, 8);
-    return source.map((p) => ({
-      id: p.id,
-      slug: p.slug,
-      name: p.name,
-      description: p.description,
-      kind: kindBySlug(p),
-      color: p.available_colors[0]?.hex || '#1C1917',
-      tag: `₹${p.price.toLocaleString('en-IN')}`,
-      details: [
-        `${p.weight_grams} gsm`,
-        p.fit === 'oversized' ? 'Oversized Drop' : 'Regular Fit',
-        p.is_customizable ? '3D Customizable' : 'Ready to Ship',
-      ],
-    }));
+    return products.map((p) => {
+      const sortedImages = [...(p.images ?? [])].sort((a, b) => {
+        if (a.is_primary !== b.is_primary) return a.is_primary ? -1 : 1;
+        return (a.display_order ?? 0) - (b.display_order ?? 0);
+      });
+      const galleryUrls = sortedImages.map((img) => img.url).filter(Boolean);
+      const priceText = `₹${p.price.toLocaleString('en-IN')}`;
+      const hasDiscount =
+        typeof p.compare_at_price === 'number' && p.compare_at_price > p.price;
+      const discountPct = hasDiscount
+        ? Math.round(((p.compare_at_price! - p.price) / p.compare_at_price!) * 100)
+        : 0;
+
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        description: p.description,
+        kind: kindBySlug(p),
+        color: p.available_colors[0]?.hex || '#1C1917',
+        image: galleryUrls[0],
+        backImage: galleryUrls[1],
+        galleryImages: galleryUrls,
+        tag: priceText,
+        priceText,
+        compareAtPriceText: hasDiscount
+          ? `₹${p.compare_at_price!.toLocaleString('en-IN')}`
+          : undefined,
+        discountBadge: discountPct > 0 ? `-${discountPct}%` : undefined,
+        colors: p.available_colors,
+        inStock: p.stock_quantity > 0,
+        availabilityText:
+          p.stock_quantity > 10
+            ? `In Stock · ${p.stock_quantity} left`
+            : p.stock_quantity > 0
+              ? `Low Stock · Only ${p.stock_quantity} left`
+              : 'Out of Stock',
+        details: [
+          `${p.weight_grams} gsm`,
+          p.fit === 'oversized' ? 'Oversized Drop' : 'Regular Fit',
+          p.available_sizes.join(' · '),
+          p.is_customizable ? '3D Customizable' : 'Ready to Ship',
+        ],
+      };
+    });
   }, [products]);
 
   const handleBulkSubmit = (e: React.FormEvent) => {
@@ -207,14 +236,29 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 2B. INTERACTIVE PRODUCT RAIL GALLERY */}
+      {/* 2B. INTERACTIVE LIVE STUDIO RACK */}
       <ClothingRailHero
         items={railItems}
         hanger="wood"
         autoplay
-        eyebrow="DUO FASHIONS · STUDIO RACK"
-        heading="Brush along the rail, slide a hanger, lift to inspect."
-        caption="Heavyweight silhouettes hung on oak — click any piece to inspect front & back."
+        loading={loading}
+        error={catalogError}
+        onRetry={refreshCatalog}
+        emptyMessage="No published T-shirts on the Studio Rack yet. Publish products in the Admin Dashboard and they will appear here automatically."
+        emptyAction={
+          <Link
+            to="/shop"
+            className="rounded-full bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#E85D3F] transition-colors"
+          >
+            Browse All Collections
+          </Link>
+        }
+        onProductClick={(item) => {
+          if (item.slug) navigate(`/product/${item.slug}`);
+        }}
+        eyebrow="DUO FASHIONS · LIVE STUDIO RACK"
+        heading="Brush along the rail, slide a hanger, click to shop."
+        caption="Live published T-shirts hung newest first — hover or tap any piece to inspect pricing, colours & prints."
         className="border-b border-[#EAE2D6] bg-[#FFFDF8]"
         action={
           <div className="flex flex-wrap items-center justify-center gap-3">
@@ -222,7 +266,7 @@ export function HomePage() {
               to="/shop"
               className="rounded-full bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#E85D3F]"
             >
-              Shop Full Edit
+              Shop Full Edit ({products.length})
             </Link>
             <Link
               to="/customize"
@@ -243,7 +287,7 @@ export function HomePage() {
                 }}
                 className="rounded-full bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#E85D3F] transition-colors cursor-pointer"
               >
-                View Product
+                View Product &amp; Select Size
               </button>
             )}
             <button

@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   Category,
   OrderRecord,
@@ -16,16 +16,22 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 
 interface StoreContextValue {
+  /** Published & in-stock storefront products sorted newest first (created_at DESC) */
   products: Product[];
+  /** Complete product list (published + drafts + out-of-stock) for Admin Product Management */
+  adminProducts: Product[];
   categories: Category[];
   shippingRules: ShippingRule[];
   siteSettings: SiteSettings;
   orders: OrderRecord[];
   loading: boolean;
+  catalogError: string | null;
   usingLiveBackend: boolean;
   refreshCatalog: () => Promise<void>;
+  refreshAdminProducts: () => Promise<void>;
   refreshOrders: () => Promise<void>;
   saveProduct: (product: Product) => Promise<void>;
+  toggleProductPublish: (productId: string, isActive: boolean) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
   saveCategory: (category: Category) => Promise<void>;
   deleteCategory: (categoryId: string) => Promise<void>;
@@ -62,17 +68,62 @@ function writeLocal<T>(key: string, value: T): void {
   }
 }
 
+function mapProductRow(row: any): Product {
+  return {
+    id: row.id,
+    category_id: row.category_id,
+    category_name: row.categories?.name ?? 'T-Shirts',
+    category_slug: row.categories?.slug ?? 'oversized-t-shirts',
+    name: row.name,
+    slug: row.slug,
+    description: row.description,
+    price: Number(row.price),
+    compare_at_price: row.compare_at_price ? Number(row.compare_at_price) : undefined,
+    weight_grams: Number(row.weight_grams),
+    fit: row.fit,
+    is_customizable: Boolean(row.is_customizable),
+    is_featured: Boolean(row.is_featured),
+    is_trending: Boolean(row.is_trending),
+    is_new_arrival: Boolean(row.is_new_arrival),
+    stock_quantity: Number(row.stock_quantity),
+    available_colors: Array.isArray(row.available_colors) ? row.available_colors : [],
+    available_sizes: Array.isArray(row.available_sizes)
+      ? row.available_sizes
+      : ['S', 'M', 'L', 'XL'],
+    size_stock: row.size_stock ?? undefined,
+    card_bg: row.card_bg ?? undefined,
+    print_style: row.print_style ?? undefined,
+    is_active: row.is_active !== false,
+    images: (row.product_images ?? []).sort(
+      (a: any, b: any) => a.display_order - b.display_order
+    ),
+    variants: row.product_variants ?? [],
+    created_at: row.created_at,
+  };
+}
+
+function sortNewestFirst(list: Product[]): Product[] {
+  return [...list].sort((a, b) => {
+    const ta = a.created_at ? Date.parse(a.created_at) : 0;
+    const tb = b.created_at ? Date.parse(b.created_at) : 0;
+    return tb - ta;
+  });
+}
+
 const StoreContext = createContext<StoreContextValue | undefined>(undefined);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(() =>
-    readLocal(LOCAL_KEYS.PRODUCTS, SEED_PRODUCTS)
+  const [storefrontProducts, setStorefrontProducts] = useState<Product[]>(() =>
+    isSupabaseConfigured ? [] : readLocal(LOCAL_KEYS.PRODUCTS, SEED_PRODUCTS)
+  );
+  const [adminProductList, setAdminProductList] = useState<Product[]>(() =>
+    isSupabaseConfigured ? [] : readLocal(LOCAL_KEYS.PRODUCTS, SEED_PRODUCTS)
   );
   const [categories, setCategories] = useState<Category[]>(() =>
-    readLocal(LOCAL_KEYS.CATEGORIES, SEED_CATEGORIES)
+    isSupabaseConfigured ? [] : readLocal(LOCAL_KEYS.CATEGORIES, SEED_CATEGORIES)
   );
   const [shippingRules, setShippingRules] = useState<ShippingRule[]>(() =>
-    readLocal(LOCAL_KEYS.SHIPPING, SEED_SHIPPING_RULES)
+    isSupabaseConfigured ? [] : readLocal(LOCAL_KEYS.SHIPPING, SEED_SHIPPING_RULES)
   );
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() =>
     readLocal(LOCAL_KEYS.SETTINGS, SEED_SITE_SETTINGS)
@@ -80,13 +131,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<OrderRecord[]>(() =>
     readLocal(LOCAL_KEYS.ORDERS, [])
   );
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
+
+  const products = useMemo(() => {
+    const activeOnly = storefrontProducts.filter(
+      (p) => p.is_active !== false && Number(p.stock_quantity) > 0
+    );
+    return sortNewestFirst(activeOnly);
+  }, [storefrontProducts]);
+
+  const adminProducts = useMemo(() => {
+    const source = isSupabaseConfigured
+      ? adminProductList.length > 0
+        ? adminProductList
+        : storefrontProducts
+      : adminProductList;
+    return sortNewestFirst(source);
+  }, [adminProductList, storefrontProducts]);
 
   const refreshCatalog = useCallback(async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
     setLoading(true);
+    setCatalogError(null);
     try {
       const [catRes, prodRes, shipRes, settingsRes] = await Promise.all([
         supabase.from('categories').select('*').order('display_order', { ascending: true }),
@@ -94,45 +163,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           .from('products')
           .select('*, categories(name, slug), product_images(*), product_variants(*)')
           .eq('is_active', true)
+          .gt('stock_quantity', 0)
           .order('created_at', { ascending: false }),
         supabase.from('shipping_rules').select('*').order('sort_order', { ascending: true }),
         supabase.from('site_settings').select('*').limit(1).maybeSingle(),
       ]);
 
-      if (catRes.data && catRes.data.length > 0) {
+      if (catRes.error) {
+        console.error('Failed to fetch categories:', catRes.error);
+      } else if (catRes.data) {
         setCategories(catRes.data);
       }
 
-      if (prodRes.data && prodRes.data.length > 0) {
-        const mapped: Product[] = prodRes.data.map((row: any) => ({
-          id: row.id,
-          category_id: row.category_id,
-          category_name: row.categories?.name ?? 'T-Shirts',
-          category_slug: row.categories?.slug ?? 'oversized-t-shirts',
-          name: row.name,
-          slug: row.slug,
-          description: row.description,
-          price: Number(row.price),
-          compare_at_price: row.compare_at_price ? Number(row.compare_at_price) : undefined,
-          weight_grams: Number(row.weight_grams),
-          fit: row.fit,
-          is_customizable: Boolean(row.is_customizable),
-          is_featured: Boolean(row.is_featured),
-          is_trending: Boolean(row.is_trending),
-          is_new_arrival: Boolean(row.is_new_arrival),
-          stock_quantity: Number(row.stock_quantity),
-          available_colors: Array.isArray(row.available_colors) ? row.available_colors : [],
-          available_sizes: Array.isArray(row.available_sizes) ? row.available_sizes : ['S', 'M', 'L', 'XL'],
-          size_stock: row.size_stock ?? undefined,
-          card_bg: row.card_bg ?? undefined,
-          print_style: row.print_style ?? undefined,
-          images: (row.product_images ?? []).sort(
-            (a: any, b: any) => a.display_order - b.display_order
-          ),
-          variants: row.product_variants ?? [],
-          created_at: row.created_at,
-        }));
-        setProducts(mapped);
+      if (prodRes.error) {
+        setCatalogError(prodRes.error.message || 'Unable to load products from catalog.');
+      } else if (prodRes.data) {
+        setStorefrontProducts(prodRes.data.map(mapProductRow));
       }
 
       if (shipRes.data && shipRes.data.length > 0) {
@@ -155,8 +201,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             : SEED_SITE_SETTINGS.customizer_colors,
         });
       }
+    } catch (err) {
+      setCatalogError(
+        err instanceof Error ? err.message : 'Network error loading product catalog.'
+      );
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const refreshAdminProducts = useCallback(async () => {
+    const supabase = getSupabaseClient();
+    if (!supabase) {
+      setAdminProductList(readLocal(LOCAL_KEYS.PRODUCTS, SEED_PRODUCTS));
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('products')
+      .select('*, categories(name, slug), product_images(*), product_variants(*)')
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      setAdminProductList(data.map(mapProductRow));
     }
   }, []);
 
@@ -193,6 +260,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshCatalog();
+
+    const supabase = getSupabaseClient();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        refreshCatalog();
+      }
+    };
+    document.addEventListener('visibilitychange', onFocus);
+
+    if (!supabase) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === LOCAL_KEYS.PRODUCTS) {
+          const next = readLocal(LOCAL_KEYS.PRODUCTS, SEED_PRODUCTS);
+          setStorefrontProducts(next);
+          setAdminProductList(next);
+        }
+      };
+      window.addEventListener('storage', onStorage);
+      return () => {
+        document.removeEventListener('visibilitychange', onFocus);
+        window.removeEventListener('storage', onStorage);
+      };
+    }
+
+    const channel = supabase
+      .channel('df-live-catalog')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
+        refreshCatalog();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'product_images' }, () => {
+        refreshCatalog();
+      })
+      .subscribe();
+
+    return () => {
+      document.removeEventListener('visibilitychange', onFocus);
+      supabase.removeChannel(channel);
+    };
   }, [refreshCatalog]);
 
   const saveProduct = async (product: Product) => {
@@ -218,36 +323,76 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         size_stock: product.size_stock ?? {},
         card_bg: product.card_bg ?? null,
         print_style: product.print_style ?? null,
-        is_active: true,
+        is_active: product.is_active ?? true,
       };
       const { data, error } = await supabase.from('products').upsert(payload).select().single();
       if (error) throw error;
 
-      if (data && product.images.length > 0) {
-        await supabase.from('product_images').delete().eq('product_id', data.id);
-        await supabase.from('product_images').insert(
-          product.images.map((img, idx) => ({
-            product_id: data.id,
-            storage_path: img.storage_path,
-            url: img.url,
-            alt_text: img.alt_text || product.name,
-            is_primary: idx === 0,
-            display_order: idx,
-          }))
-        );
+      if (data) {
+        const { error: delImgErr } = await supabase
+          .from('product_images')
+          .delete()
+          .eq('product_id', data.id);
+        if (delImgErr) throw delImgErr;
+
+        if (product.images.length > 0) {
+          const { error: insImgErr } = await supabase.from('product_images').insert(
+            product.images.map((img, idx) => ({
+              product_id: data.id,
+              storage_path: img.storage_path || '',
+              url: img.url,
+              alt_text: img.alt_text || product.name,
+              is_primary: idx === 0,
+              display_order: idx + 1,
+            }))
+          );
+          if (insImgErr) throw insImgErr;
+        }
       }
-      await refreshCatalog();
+      await Promise.all([refreshCatalog(), refreshAdminProducts()]);
       return;
     }
 
-    setProducts((prev) => {
-      const exists = prev.some((p) => p.id === product.id);
+    const withTimestamp: Product = {
+      ...product,
+      is_active: product.is_active ?? true,
+      created_at: product.created_at || new Date().toISOString(),
+    };
+
+    const updater = (prev: Product[]) => {
+      const exists = prev.some((p) => p.id === withTimestamp.id);
       const next = exists
-        ? prev.map((p) => (p.id === product.id ? product : p))
-        : [product, ...prev];
+        ? prev.map((p) => (p.id === withTimestamp.id ? withTimestamp : p))
+        : [withTimestamp, ...prev];
       writeLocal(LOCAL_KEYS.PRODUCTS, next);
       return next;
-    });
+    };
+
+    setStorefrontProducts(updater);
+    setAdminProductList(updater);
+  };
+
+  const toggleProductPublish = async (productId: string, isActive: boolean) => {
+    const supabase = getSupabaseClient();
+    if (supabase && !productId.startsWith('prod-')) {
+      const { error } = await supabase
+        .from('products')
+        .update({ is_active: isActive })
+        .eq('id', productId);
+      if (error) throw error;
+      await Promise.all([refreshCatalog(), refreshAdminProducts()]);
+      return;
+    }
+
+    const updater = (prev: Product[]) => {
+      const next = prev.map((p) =>
+        p.id === productId ? { ...p, is_active: isActive } : p
+      );
+      writeLocal(LOCAL_KEYS.PRODUCTS, next);
+      return next;
+    };
+    setStorefrontProducts(updater);
+    setAdminProductList(updater);
   };
 
   const deleteProduct = async (productId: string) => {
@@ -255,15 +400,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (supabase && !productId.startsWith('prod-')) {
       const { error } = await supabase.from('products').delete().eq('id', productId);
       if (error) throw error;
-      await refreshCatalog();
+      await Promise.all([refreshCatalog(), refreshAdminProducts()]);
       return;
     }
 
-    setProducts((prev) => {
+    const updater = (prev: Product[]) => {
       const next = prev.filter((p) => p.id !== productId);
       writeLocal(LOCAL_KEYS.PRODUCTS, next);
       return next;
-    });
+    };
+    setStorefrontProducts(updater);
+    setAdminProductList(updater);
   };
 
   const saveCategory = async (category: Category) => {
@@ -398,6 +545,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await refreshCatalog();
       return;
     }
+
     setSiteSettings(settings);
     writeLocal(LOCAL_KEYS.SETTINGS, settings);
   };
@@ -406,15 +554,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         products,
+        adminProducts,
         categories,
         shippingRules,
         siteSettings,
         orders,
         loading,
+        catalogError,
         usingLiveBackend: isSupabaseConfigured,
         refreshCatalog,
+        refreshAdminProducts,
         refreshOrders,
         saveProduct,
+        toggleProductPublish,
         deleteProduct,
         saveCategory,
         deleteCategory,
