@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Upload,
   Sparkles,
@@ -9,11 +9,14 @@ import {
   Image as ImageIcon,
   Check,
   RotateCcw,
+  UserCheck,
 } from 'lucide-react';
 import { ArtworkPlacement, SideArtwork } from '../../types';
 import {
+  BgRemovalMode,
   fileToNormalizedDataUrl,
   manualRemoveBorderBackground,
+  preloadBackgroundRemovalEngine,
   removeImageBackground,
 } from '../../lib/bgRemoval';
 
@@ -47,7 +50,21 @@ export function ArtworkUploaderPanel({
     progress: 0,
   });
   const [manualTolerance, setManualTolerance] = useState(38);
+  const [punchHoles, setPunchHoles] = useState(true);
+  const [previewOnDark, setPreviewOnDark] = useState(true);
+  const [cutoutEngineLabel, setCutoutEngineLabel] = useState<string>('');
   const [showComparePreview, setShowComparePreview] = useState(false);
+
+  useEffect(() => {
+    preloadBackgroundRemovalEngine();
+  }, []);
+
+  const engineDisplayName = (engine?: string) => {
+    if (engine === 'studio-matte') return 'Auto Graphic & Text Matte';
+    if (engine === 'ai-api') return 'Cloud AI Subject Cutout';
+    if (engine === 'ai-local') return 'AI Subject Segmentation';
+    return 'Custom Cutout';
+  };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -74,11 +91,16 @@ export function ArtworkUploaderPanel({
     onChange(initialArtwork);
     setShowComparePreview(true);
 
-    const res = await removeImageBackground(originalDataUrl, (info) => {
-      setProgressInfo(info);
-    });
+    const res = await removeImageBackground(
+      originalDataUrl,
+      (info) => {
+        setProgressInfo(info);
+      },
+      'auto'
+    );
 
     if (res.ok && res.transparentDataUrl) {
+      setCutoutEngineLabel(engineDisplayName(res.engineUsed));
       onChange({
         ...initialArtwork,
         processedDataUrl: res.transparentDataUrl,
@@ -96,7 +118,7 @@ export function ArtworkUploaderPanel({
     }
   };
 
-  const rerunAutoBgRemoval = async () => {
+  const rerunAutoBgRemoval = async (mode: BgRemovalMode = 'auto') => {
     if (!artwork) return;
     onFocusSide();
     onChange({
@@ -105,11 +127,16 @@ export function ArtworkUploaderPanel({
       bgRemovalError: undefined,
     });
 
-    const res = await removeImageBackground(artwork.originalDataUrl, (info) => {
-      setProgressInfo(info);
-    });
+    const res = await removeImageBackground(
+      artwork.originalDataUrl,
+      (info) => {
+        setProgressInfo(info);
+      },
+      mode
+    );
 
     if (res.ok && res.transparentDataUrl) {
+      setCutoutEngineLabel(engineDisplayName(res.engineUsed));
       onChange({
         ...artwork,
         processedDataUrl: res.transparentDataUrl,
@@ -127,14 +154,20 @@ export function ArtworkUploaderPanel({
     }
   };
 
-  const runManualFallback = async (samplePoint?: { nx: number; ny: number }) => {
+  const runManualFallback = async (
+    samplePoint?: { nx: number; ny: number },
+    overrideTolerance?: number,
+    overrideHoles?: boolean
+  ) => {
     if (!artwork) return;
     try {
-      const cutout = await manualRemoveBorderBackground(
-        artwork.originalDataUrl,
-        manualTolerance,
-        samplePoint
-      );
+      const cutout = await manualRemoveBorderBackground(artwork.originalDataUrl, {
+        tolerance: overrideTolerance ?? manualTolerance,
+        punchHoles: overrideHoles ?? punchHoles,
+        defringe: true,
+        samplePoint,
+      });
+      setCutoutEngineLabel('Precision Matte & Hole Punch');
       onChange({
         ...artwork,
         processedDataUrl: cutout,
@@ -256,10 +289,10 @@ export function ArtworkUploaderPanel({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={rerunAutoBgRemoval}
+                  onClick={() => rerunAutoBgRemoval('auto')}
                   className="px-2.5 py-1.5 bg-white border border-amber-400 text-[10px] uppercase tracking-[0.14em] font-medium cursor-pointer"
                 >
-                  Retry AI Removal
+                  Retry Auto Cut
                 </button>
                 <button
                   type="button"
@@ -337,10 +370,23 @@ export function ArtworkUploaderPanel({
               </div>
 
               <div className="space-y-1">
-                <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#6B7280]">
-                  Transparent PNG
-                </p>
-                <div className="aspect-square rounded-xl border border-[#E4D9C8] checkerboard-bg overflow-hidden flex items-center justify-center">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#6B7280]">
+                    Transparent PNG
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOnDark((v) => !v)}
+                    className="text-[9px] font-bold uppercase tracking-[0.1em] text-[#8C6B3F] underline cursor-pointer"
+                  >
+                    {previewOnDark ? 'Grid BG' : 'Dark Cotton BG'}
+                  </button>
+                </div>
+                <div
+                  className={`aspect-square rounded-xl border border-[#E4D9C8] overflow-hidden flex items-center justify-center p-1.5 ${
+                    previewOnDark ? 'bg-[#141414]' : 'checkerboard-bg'
+                  }`}
+                >
                   {artwork.processedDataUrl ? (
                     <img
                       src={artwork.processedDataUrl}
@@ -357,34 +403,73 @@ export function ArtworkUploaderPanel({
                 </div>
               </div>
 
-              {/* Manual Cutout Tolerance Slider */}
-              <div className="col-span-2 flex items-center justify-between gap-3 pt-1">
-                <label className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5C564E] shrink-0">
-                  Tolerance ({manualTolerance})
-                </label>
-                <input
-                  type="range"
-                  min={10}
-                  max={85}
-                  value={manualTolerance}
-                  onChange={(e) => setManualTolerance(Number(e.target.value))}
-                  className="flex-1 accent-[#9E7E52]"
-                />
-                <button
-                  type="button"
-                  onClick={() => runManualFallback()}
-                  className="px-3 py-1.5 rounded-full bg-white border border-[#E2D9C8] text-[10px] font-bold uppercase tracking-[0.12em] hover:border-[#A68555] cursor-pointer"
-                >
-                  Manual Key
-                </button>
-                <button
-                  type="button"
-                  onClick={rerunAutoBgRemoval}
-                  title="Re-run AI segmentation"
-                  className="p-1.5 rounded-full bg-white border border-[#E2D9C8] hover:border-[#141414] cursor-pointer"
-                >
-                  <RefreshCw className="w-3 h-3" />
-                </button>
+              {/* Cutout Controls: Tolerance Slider + Enclosed Holes + AI Subject Mode */}
+              <div className="col-span-2 space-y-2.5 pt-1">
+                <div className="flex items-center justify-between gap-3">
+                  <label className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5C564E] shrink-0">
+                    Tolerance ({manualTolerance})
+                  </label>
+                  <input
+                    type="range"
+                    min={10}
+                    max={85}
+                    value={manualTolerance}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      setManualTolerance(val);
+                      if (artwork.useBgRemoved) {
+                        runManualFallback(undefined, val, punchHoles);
+                      }
+                    }}
+                    className="flex-1 accent-[#9E7E52]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => runManualFallback()}
+                    className="px-3 py-1.5 rounded-full bg-white border border-[#E2D9C8] text-[10px] font-bold uppercase tracking-[0.12em] hover:border-[#A68555] cursor-pointer"
+                  >
+                    Manual Key
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-[#5C564E] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={punchHoles}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setPunchHoles(checked);
+                        runManualFallback(undefined, manualTolerance, checked);
+                      }}
+                    />
+                    Clear Inner Text Holes (O, A, R)
+                  </label>
+
+                  <div className="flex items-center gap-1.5">
+                    {cutoutEngineLabel && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#EFE5D5] text-[#7A5C34] font-bold">
+                        {cutoutEngineLabel}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => rerunAutoBgRemoval('ai')}
+                      title="Use neural AI segmentation (best for photos with complex scenes)"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E2D9C8] font-bold uppercase tracking-[0.1em] hover:border-[#141414] cursor-pointer"
+                    >
+                      <UserCheck className="w-3 h-3" /> AI Subject
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rerunAutoBgRemoval('auto')}
+                      title="Re-run smart hybrid cutout"
+                      className="p-1.5 rounded-full bg-white border border-[#E2D9C8] hover:border-[#141414] cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -436,7 +521,7 @@ export function ArtworkUploaderPanel({
                 Drag Artwork Position Inside Garment Zone
               </span>
               <div
-                className="pointer-events-none absolute w-11 h-11 rounded-xl bg-white/95 border border-[#A68555] shadow-sm p-1 flex items-center justify-center"
+                className="pointer-events-none absolute w-11 h-11 rounded-xl checkerboard-bg border border-[#A68555] shadow-sm p-1 flex items-center justify-center"
                 style={{
                   left: `${50 + (artwork.placement.x / 0.9) * 100}%`,
                   top: `${42 + (artwork.placement.y / 0.9) * 100}%`,
