@@ -96,53 +96,47 @@ export function HomePage() {
 
       {/* 1. HERO SHOWCASE: EDITORIAL BANNER + LIVE PRODUCT RAIL */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-10 space-y-6">
-        <div className="relative rounded-[26px] overflow-hidden bg-[#F3ECE0] border border-[#E4D9C8] min-h-[380px] lg:min-h-[440px] flex items-end lg:items-center">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className="relative rounded-[26px] overflow-hidden bg-[#141414] border border-[#E4D9C8] shadow-[0_18px_46px_-20px_rgba(20,20,20,0.3)]"
+        >
+          <h1 className="sr-only">WEAR YOUR STYLE. MAKE IT YOURS.</h1>
           <img
-            src="/images/hero-editorial-models.jpg"
-            alt="DUO FASHIONS Models Wearing Printed Oversized T-Shirts"
-            className="absolute inset-0 w-full h-full object-cover object-center"
+            src="/images/hero-banner-v2.jpg"
+            alt="DUO FASHIONS Season 01 — Wear Your Style. Make It Yours. Models in Oversized Printed Tees"
+            className="w-full h-auto block select-none"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/82 via-[#141414]/40 to-transparent" />
 
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 p-7 sm:p-11 lg:p-14 max-w-2xl space-y-4 text-white"
-          >
-            <span className="inline-block px-4 py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-bold uppercase tracking-[0.2em] text-[#E9D9C1]">
-              DUO FASHIONS · SEASON 01
-            </span>
+          {/* Interactive Clickable Hotspots Aligned Over Banner CTAs */}
+          <Link
+            to="/shop"
+            aria-label="Shop Now"
+            className="hidden sm:block absolute left-[7.2%] top-[72.4%] w-[13.6%] h-[7.8%] rounded-full hover:bg-white/10 hover:ring-2 hover:ring-[#D4B990]/80 focus-visible:ring-2 focus-visible:ring-[#D4B990] transition-all cursor-pointer"
+          />
+          <Link
+            to="/customize"
+            aria-label="Customize Your T-Shirt"
+            className="hidden sm:block absolute left-[22%] top-[72.4%] w-[22.2%] h-[7.8%] rounded-full hover:bg-black/5 hover:ring-2 hover:ring-[#141414]/60 focus-visible:ring-2 focus-visible:ring-[#141414] transition-all cursor-pointer"
+          />
 
-            <h1 className="font-display text-3xl sm:text-5xl lg:text-[58px] font-bold tracking-[-0.02em] leading-[0.98] uppercase">
-              WEAR YOUR STYLE.{' '}
-              <span className="text-[#D4B990]">MAKE IT YOURS.</span>
-            </h1>
-
-            <p className="text-sm sm:text-base text-[#F4EFE6] max-w-lg leading-relaxed">
-              Oversized graphic prints, vintage washes, and heavy combed cotton crafted for
-              everyday expression—plus our dedicated 3D Studio to print your own art.
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to="/shop"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#9E7E52]/30 hover:bg-[#856840] hover:scale-[1.02] transition-all"
-              >
-                SHOP NOW
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-
-              <Link
-                to="/customize"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#141414] text-xs font-bold uppercase tracking-[0.18em] shadow-md hover:bg-[#F3ECE1] hover:scale-[1.02] transition-all"
-              >
-                <Sparkles className="w-4 h-4 text-[#8C6B3F]" />
-                CUSTOMIZE YOUR T-SHIRT
-              </Link>
-            </div>
-          </motion.div>
-        </div>
+          {/* Mobile Thumb-Friendly Action Strip */}
+          <div className="sm:hidden grid grid-cols-2 gap-2.5 p-3.5 bg-[#141414]">
+            <Link
+              to="/shop"
+              className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-[#9E7E52] text-white text-[11px] font-bold uppercase tracking-[0.14em]"
+            >
+              SHOP NOW <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/customize"
+              className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-white text-[#141414] text-[11px] font-bold uppercase tracking-[0.12em]"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#8C6B3F]" /> 3D STUDIO
+            </Link>
+          </div>
+        </motion.div>
 
         {/* Interactive Live Studio Rack Integrated Right in Hero Showcase */}
         <div className="rounded-[26px] overflow-hidden border border-[#E4D9C8] bg-[#FAF6EE]/80 shadow-[0_14px_38px_-16px_rgba(20,20,20,0.08)]">
