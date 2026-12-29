@@ -49,9 +49,9 @@ export function ArtworkUploaderPanel({
     stage: '',
     progress: 0,
   });
-  const [manualTolerance, setManualTolerance] = useState(38);
+  const [manualTolerance, setManualTolerance] = useState(34);
   const [punchHoles, setPunchHoles] = useState(true);
-  const [previewOnDark, setPreviewOnDark] = useState(true);
+  const [previewOnDark, setPreviewOnDark] = useState(false);
   const [cutoutEngineLabel, setCutoutEngineLabel] = useState<string>('');
   const [showComparePreview, setShowComparePreview] = useState(false);
 

@@ -23,6 +23,7 @@ export interface ManualCutoutOptions {
 }
 
 let preloaded = false;
+let cachedCloudAvailable: boolean | null = null;
 
 /**
  * Quietly pre-warms the AI segmentation ONNX model in the background when
@@ -32,10 +33,28 @@ export function preloadBackgroundRemovalEngine(): void {
   if (preloaded || typeof window === 'undefined') return;
   preloaded = true;
   import('@imgly/background-removal')
-    .then(({ preload }) => preload({ model: 'isnet_fp16' }))
+    .then(({ preload }) => preload({ model: 'isnet_quint8' }))
     .catch(() => {
       // ignore offline/prefetch failure; fallback handles it cleanly
     });
+}
+
+async function isCloudBgApiConfigured(): Promise<boolean> {
+  if (cachedCloudAvailable !== null) return cachedCloudAvailable;
+  try {
+    const res = await fetch('/api/remove-bg', { method: 'GET' });
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) {
+      cachedCloudAvailable = false;
+      return false;
+    }
+    const json = (await res.json()) as { configured?: boolean };
+    cachedCloudAvailable = Boolean(json?.configured);
+    return cachedCloudAvailable;
+  } catch {
+    cachedCloudAvailable = false;
+    return false;
+  }
 }
 
 /**
@@ -106,13 +125,15 @@ interface BackdropAnalysis {
   refG: number;
   refB: number;
   uniformRatio: number;
+  cornersMatching: number;
   isUniformStudio: boolean;
+  isDarkBackdrop: boolean;
   alreadyTransparent: boolean;
 }
 
 /**
- * Inspects a perimeter ring + alpha channel to decide if the image already has
- * transparency or sits on a clean solid/studio background (e.g., white poster).
+ * Inspects perimeter ring, corners, and alpha channel to decide if the image already has
+ * transparency or sits on a clean solid/studio background (light or dark poster).
  */
 function analyzeBackdrop(
   data: Uint8ClampedArray,
@@ -163,13 +184,15 @@ function analyzeBackdrop(
   }
 
   const totalEdgeSamples = samples.length + transparentCount;
-  if (totalEdgeSamples > 0 && transparentCount / totalEdgeSamples >= 0.45) {
+  if (totalEdgeSamples > 0 && transparentCount / totalEdgeSamples >= 0.42) {
     return {
       refR: 255,
       refG: 255,
       refB: 255,
       uniformRatio: 1,
+      cornersMatching: 4,
       isUniformStudio: false,
+      isDarkBackdrop: false,
       alreadyTransparent: true,
     };
   }
@@ -182,11 +205,26 @@ function analyzeBackdrop(
   const refR = best.count > 0 ? Math.round(best.sumR / best.count) : 255;
   const refG = best.count > 0 ? Math.round(best.sumG / best.count) : 255;
   const refB = best.count > 0 ? Math.round(best.sumB / best.count) : 255;
+  const bgLum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
 
   let matching = 0;
   for (const [r, g, b] of samples) {
-    if (rgbDist(r, g, b, refR, refG, refB) <= 32) {
+    if (rgbDist(r, g, b, refR, refG, refB) <= 28) {
       matching++;
+    }
+  }
+
+  const cornerCoords: Array<[number, number]> = [
+    [ring, ring],
+    [Math.max(0, width - 1 - ring), ring],
+    [ring, Math.max(0, height - 1 - ring)],
+    [Math.max(0, width - 1 - ring), Math.max(0, height - 1 - ring)],
+  ];
+  let cornersMatching = 0;
+  for (const [cx, cy] of cornerCoords) {
+    const idx = (cy * width + cx) * 4;
+    if (rgbDist(data[idx], data[idx + 1], data[idx + 2], refR, refG, refB) <= 32) {
+      cornersMatching++;
     }
   }
 
@@ -196,19 +234,23 @@ function analyzeBackdrop(
     refG,
     refB,
     uniformRatio,
-    isUniformStudio: uniformRatio >= 0.62,
+    cornersMatching,
+    isUniformStudio: uniformRatio >= 0.72 || (uniformRatio >= 0.6 && cornersMatching >= 3),
+    isDarkBackdrop: bgLum < 95,
     alreadyTransparent: false,
   };
 }
 
 /**
- * Precision Pixel + Interior-Hole + Color-Decontamination Matte Extractor.
- * Ideal for posters, typography (punching out 'O', 'A', 'R' inner loops),
- * and graphics on solid studio backgrounds, plus manual color-key cleanup.
+ * Precision Pixel + Topological Hole + Color-Decontamination Matte Extractor.
+ * - Outer BFS flood-fill removes uniform backgrounds from edges with smooth alpha feather.
+ * - Topological connected-component hole punching clears interior loops in typography ('O', 'A', 'R', '8', '4')
+ *   WITHOUT destroying interior eyes, hair, dark face shadows, or portrait highlights.
+ * - Alpha-matting color decontamination removes white/black edge halos when printed on dark or white cotton.
  */
 export async function manualRemoveBorderBackground(
   imageDataUrl: string,
-  toleranceOrOpts: number | ManualCutoutOptions = 38,
+  toleranceOrOpts: number | ManualCutoutOptions = 34,
   maybeSamplePoint?: { nx: number; ny: number }
 ): Promise<string> {
   const opts: ManualCutoutOptions =
@@ -220,13 +262,13 @@ export async function manualRemoveBorderBackground(
           samplePoint: maybeSamplePoint,
         }
       : {
-          tolerance: 38,
+          tolerance: 34,
           punchHoles: true,
           defringe: true,
           ...toleranceOrOpts,
         };
 
-  const tolerance = opts.tolerance ?? 38;
+  const tolerance = opts.tolerance ?? 34;
   const punchHoles = opts.punchHoles ?? true;
   const defringe = opts.defringe ?? true;
 
@@ -240,6 +282,7 @@ export async function manualRemoveBorderBackground(
   ctx.drawImage(img, 0, 0);
   const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const { data, width, height } = imageData;
+  const totalPixels = width * height;
 
   const analysis = analyzeBackdrop(data, width, height);
   let { refR, refG, refB } = analysis;
@@ -255,16 +298,19 @@ export async function manualRemoveBorderBackground(
     }
   }
 
-  const bgChroma =
-    Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
-  const isNeutralBg = bgChroma <= 22;
+  const bgLum = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+  const bgChroma = Math.max(refR, refG, refB) - Math.min(refR, refG, refB);
+  const isNeutralBg = bgChroma <= 24;
+  const isDarkBg = bgLum < 95;
+  const isLightBg = bgLum >= 165;
 
-  const hardDist = tolerance;
-  const featherDist = tolerance + 16;
+  const noiseFloor = Math.max(6, Math.min(18, Math.round(tolerance * 0.25)));
+  const hardDist = isDarkBg ? Math.min(tolerance, 30) : tolerance;
+  const featherDist = hardDist + (isDarkBg ? 26 : 16);
 
   // Step 1: 4-connected BFS flood-fill from borders (and samplePoint if clicked)
-  const visited = new Uint8Array(width * height);
-  const queue = new Int32Array(width * height);
+  const visited = new Uint8Array(totalPixels);
+  const queue = new Int32Array(totalPixels);
   let head = 0;
   let tail = 0;
 
@@ -291,16 +337,17 @@ export async function manualRemoveBorderBackground(
     seed(width - 1, y);
   }
 
-  const matchesOuter = (idx: number): number => {
+  const bgMatchScore = (idx: number): number => {
     if (data[idx + 3] === 0) return 0;
     const r = data[idx];
     const g = data[idx + 1];
     const b = data[idx + 2];
     const d = rgbDist(r, g, b, refR, refG, refB);
-    // Extra protection so rich colored foreground graphics near edge aren't eaten on white backdrops
     if (isNeutralBg) {
       const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-      if (chroma > 28 && d > hardDist * 0.5) return d + chroma * 0.55;
+      if (chroma > bgChroma + 26 && d > noiseFloor) {
+        return d + chroma * 0.6;
+      }
     }
     return d;
   };
@@ -308,57 +355,164 @@ export async function manualRemoveBorderBackground(
   while (head < tail) {
     const pos = queue[head++];
     const idx = pos * 4;
-    const d = matchesOuter(idx);
+    const d = bgMatchScore(idx);
 
     if (d <= featherDist) {
-      if (d <= hardDist) {
+      if (d <= noiseFloor || d <= hardDist * 0.72) {
         data[idx + 3] = 0;
       } else {
-        const ratio = (d - hardDist) / Math.max(1, featherDist - hardDist);
-        data[idx + 3] = Math.round(data[idx + 3] * ratio);
+        const t = Math.min(1, Math.max(0, (d - hardDist * 0.72) / Math.max(1, featherDist - hardDist * 0.72)));
+        const smooth = t * t * (3 - 2 * t);
+        data[idx + 3] = Math.round(data[idx + 3] * smooth);
       }
 
-      const x = pos % width;
-      const y = (pos - x) / width;
-      if (x > 0) seed(x - 1, y);
-      if (x < width - 1) seed(x + 1, y);
-      if (y > 0) seed(x, y - 1);
-      if (y < height - 1) seed(x, y + 1);
+      // Only continue propagating BFS when clearly background-like so dark hair/faces aren't invaded
+      if (d <= hardDist + 8) {
+        const x = pos % width;
+        const y = (pos - x) / width;
+        if (x > 0) seed(x - 1, y);
+        if (x < width - 1) seed(x + 1, y);
+        if (y > 0) seed(x, y - 1);
+        if (y < height - 1) seed(x, y + 1);
+      }
     }
   }
 
-  // Step 2: Interior Enclosed-Hole Punching (punches inside 'O', 'A', 'R', text counters, arm loops)
+  // Step 2: Topological Connected-Component Interior Hole Punching
+  // Clears true background pockets inside closed letterforms ('O', 'A', 'R', '8', '4')
+  // while leaving interior portrait eyes/hair/shadows intact.
   if (punchHoles) {
-    const holeHard = Math.max(12, hardDist * 0.92);
-    const holeFeather = holeHard + 14;
-    for (let pos = 0; pos < width * height; pos++) {
-      const idx = pos * 4;
-      if (data[idx + 3] === 0) continue;
+    const compVisited = new Uint8Array(totalPixels);
+    const holeMaxDist = isDarkBg
+      ? Math.min(24, Math.max(12, hardDist * 0.78))
+      : Math.min(34, Math.max(16, hardDist * 0.85));
+    const holeFeather = holeMaxDist + 14;
+    const maxHoleArea = Math.floor(totalPixels * 0.045);
+
+    const isHoleCandidate = (idx: number): boolean => {
+      if (data[idx + 3] < 20) return false;
       const r = data[idx];
       const g = data[idx + 1];
       const b = data[idx + 2];
       const d = rgbDist(r, g, b, refR, refG, refB);
-      if (d > holeFeather) continue;
-
+      if (d > holeMaxDist) return false;
       if (isNeutralBg) {
         const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-        // Protect warm yellow/gold highlights on dark-ink graphics while punching pure neutral background holes
-        if (chroma > bgChroma + 22) continue;
+        if (chroma > bgChroma + 20) return false;
+      }
+      return true;
+    };
+
+    const compCells: number[] = [];
+    const compQueue: number[] = [];
+
+    for (let start = 0; start < totalPixels; start++) {
+      if (compVisited[start] || data[start * 4 + 3] === 0) continue;
+      if (!isHoleCandidate(start * 4)) continue;
+
+      compCells.length = 0;
+      compQueue.length = 0;
+      compVisited[start] = 1;
+      compQueue.push(start);
+
+      let qHead = 0;
+      let sumDist = 0;
+      let brightRimHits = 0;
+      let rimSamples = 0;
+
+      while (qHead < compQueue.length) {
+        const cur = compQueue[qHead++];
+        compCells.push(cur);
+
+        const cIdx = cur * 4;
+        sumDist += rgbDist(data[cIdx], data[cIdx + 1], data[cIdx + 2], refR, refG, refB);
+
+        const cx = cur % width;
+        const cy = (cur - cx) / width;
+
+        const neighbors = [
+          cx > 0 ? cur - 1 : -1,
+          cx < width - 1 ? cur + 1 : -1,
+          cy > 0 ? cur - width : -1,
+          cy < height - 1 ? cur + width : -1,
+        ];
+
+        for (const n of neighbors) {
+          if (n < 0) continue;
+          if (data[n * 4 + 3] === 0) continue;
+          if (compVisited[n]) continue;
+          if (isHoleCandidate(n * 4)) {
+            compVisited[n] = 1;
+            compQueue.push(n);
+          } else {
+            // Immediate foreground boundary pixel surrounding this pocket
+            const nIdx = n * 4;
+            const nr = data[nIdx];
+            const ng = data[nIdx + 1];
+            const nb = data[nIdx + 2];
+            const nLum = 0.299 * nr + 0.587 * ng + 0.114 * nb;
+            const nChroma = Math.max(nr, ng, nb) - Math.min(nr, ng, nb);
+            rimSamples++;
+            if (isDarkBg) {
+              if (nLum >= 238 || nChroma >= 26) {
+                brightRimHits++;
+              }
+            } else if (isLightBg) {
+              if (nLum <= bgLum - 45 || nChroma >= 22) {
+                brightRimHits++;
+              }
+            } else if (rgbDist(nr, ng, nb, refR, refG, refB) >= 45) {
+              brightRimHits++;
+            }
+          }
+        }
       }
 
-      if (d <= holeHard) {
-        data[idx + 3] = 0;
-      } else {
-        const ratio = (d - holeHard) / Math.max(1, holeFeather - holeHard);
-        data[idx + 3] = Math.round(data[idx + 3] * ratio);
+      if (compCells.length < 4 || compCells.length > maxHoleArea) continue;
+
+      const meanDist = sumDist / compCells.length;
+      const rimRatio = rimSamples > 0 ? brightRimHits / rimSamples : 0;
+
+      // Require clear high-contrast foreground rim on dark posters (protects B&W faces/eyes/hair!),
+      // and clean uniform neutrality on light posters (punches 'O', 'A', 'R' cleanly).
+      const shouldPunch = isDarkBg
+        ? rimRatio >= 0.62 && meanDist <= Math.min(18, holeMaxDist * 0.85)
+        : rimRatio >= 0.42 && meanDist <= holeMaxDist * 0.9;
+
+      if (!shouldPunch) continue;
+
+      for (const cell of compCells) {
+        data[cell * 4 + 3] = 0;
+      }
+
+      // Softly feather 1px transition rim around punched hole
+      for (const cell of compCells) {
+        const cx = cell % width;
+        const cy = (cell - cx) / width;
+        const neighbors = [
+          cx > 0 ? cell - 1 : -1,
+          cx < width - 1 ? cell + 1 : -1,
+          cy > 0 ? cell - width : -1,
+          cy < height - 1 ? cell + width : -1,
+        ];
+        for (const n of neighbors) {
+          if (n < 0) continue;
+          const nIdx = n * 4;
+          if (data[nIdx + 3] === 0) continue;
+          const d = rgbDist(data[nIdx], data[nIdx + 1], data[nIdx + 2], refR, refG, refB);
+          if (d <= holeFeather) {
+            const ratio = Math.min(1, Math.max(0, (d - holeMaxDist * 0.5) / Math.max(1, holeFeather - holeMaxDist * 0.5)));
+            data[nIdx + 3] = Math.round(data[nIdx + 3] * ratio);
+          }
+        }
       }
     }
   }
 
-  // Step 3: Soft edge feather + background color decontamination so zero white/dark halos show on fabric
+  // Step 3: Anti-halo boundary cleanup + alpha-matting color decontamination
   if (defringe) {
-    const alphaSnap = new Uint8ClampedArray(width * height);
-    for (let i = 0; i < width * height; i++) {
+    const alphaSnap = new Uint8ClampedArray(totalPixels);
+    for (let i = 0; i < totalPixels; i++) {
       alphaSnap[i] = data[i * 4 + 3];
     }
 
@@ -381,16 +535,17 @@ export async function manualRemoveBorderBackground(
           const b = data[idx + 2];
           const d = rgbDist(r, g, b, refR, refG, refB);
           const chroma = Math.max(r, g, b) - Math.min(r, g, b);
-          if (d <= featherDist + 24 && (!isNeutralBg || chroma <= 30)) {
-            a = Math.round(a * Math.min(1, d / (featherDist + 24)) * 0.72);
-            data[idx + 3] = a < 20 ? 0 : a;
+          const edgeThreshold = featherDist + (isDarkBg ? 12 : 20);
+          if (d <= edgeThreshold && (!isNeutralBg || chroma <= bgChroma + 28)) {
+            a = Math.round(a * Math.min(1, d / edgeThreshold) * 0.72);
+            data[idx + 3] = a < 24 ? 0 : a;
           }
         }
 
-        // Alpha-matting color decontamination on semi-transparent border pixels
-        if (a > 0 && a < 250) {
+        // Un-mix background color spill from semi-transparent edge pixels
+        if (a > 0 && a < 248) {
           const af = a / 255;
-          const denom = Math.max(0.18, af);
+          const denom = Math.max(0.22, af);
           data[idx] = Math.min(255, Math.max(0, Math.round((data[idx] - (1 - af) * refR) / denom)));
           data[idx + 1] = Math.min(255, Math.max(0, Math.round((data[idx + 1] - (1 - af) * refG) / denom)));
           data[idx + 2] = Math.min(255, Math.max(0, Math.round((data[idx + 2] - (1 - af) * refB) / denom)));
@@ -432,16 +587,36 @@ async function cleanNeuralMaskBlob(blob: Blob): Promise<string> {
   return canvas.toDataURL('image/png');
 }
 
+async function runCloudRemoveBg(imageDataUrl: string): Promise<string | null> {
+  try {
+    const apiRes = await fetch('/api/remove-bg', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ imageDataUrl }),
+    });
+    const contentType = apiRes.headers.get('content-type') || '';
+    if (!apiRes.ok || !contentType.includes('application/json')) return null;
+    const payload = (await apiRes.json()) as {
+      ok?: boolean;
+      configured?: boolean;
+      transparentDataUrl?: string;
+    };
+    if (payload?.ok && payload.transparentDataUrl) {
+      return payload.transparentDataUrl;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Automatic Hybrid Background Remover (ChatGPT-level dual pipeline):
- * 1. Inspects border uniformity in < 20ms.
- * 2. In 'auto' mode: if uploaded image is a poster/graphic/logo or portrait on a clean
- *    studio background (like white/cream/black), runs native-resolution Studio Matte +
- *    Interior Hole Punching + Color Decontamination (keeps typography like O, A, R sharp).
- * 3. For busy/natural photographic backgrounds (or when mode === 'ai'):
- *    Tries optional /api/remove-bg (Remove.bg API if configured server-side),
- *    then runs in-browser neural segmentation (@imgly/background-removal 'isnet_fp16')
- *    + crisp alpha cleanup.
+ * Automatic Hybrid Background Remover:
+ * 1. Preserves existing transparent PNGs untouched.
+ * 2. If server-side Cloud AI (REMOVE_BG_API_KEY) is configured, uses it for ChatGPT-grade
+ *    segmentation across both complex photos and multi-layer posters (except when user explicitly chooses 'studio').
+ * 3. Otherwise runs Topological Studio Matte for uniform posters/graphics (preserving faces/shadows & punching letter loops),
+ *    and in-browser neural segmentation (@imgly/background-removal 'isnet_quint8') for complex photo scenes.
  */
 export async function removeImageBackground(
   imageDataUrl: string,
@@ -477,13 +652,31 @@ export async function removeImageBackground(
       };
     }
 
+    // Prefer Cloud AI when REMOVE_BG_API_KEY is configured (unless explicit 'studio' matte requested)
+    if (mode !== 'studio') {
+      const cloudReady = await isCloudBgApiConfigured();
+      if (cloudReady) {
+        onProgress?.({ stage: 'Running Cloud AI subject cutout...', progress: 45 });
+        const cloudUrl = await runCloudRemoveBg(imageDataUrl);
+        if (cloudUrl) {
+          onProgress?.({ stage: 'Cloud AI transparent PNG ready', progress: 100 });
+          return {
+            ok: true,
+            transparentDataUrl: cloudUrl,
+            engineUsed: 'ai-api',
+            backdropDetected: isUniformStudio ? 'uniform' : 'complex',
+          };
+        }
+      }
+    }
+
     if (mode === 'studio' || (mode === 'auto' && isUniformStudio)) {
       onProgress?.({
-        stage: 'Punching uniform backdrop, text holes & halo fringe...',
+        stage: 'Extracting studio matte, text holes & edge polish...',
         progress: 58,
       });
       const studioCutout = await manualRemoveBorderBackground(imageDataUrl, {
-        tolerance: 38,
+        tolerance: 34,
         punchHoles: true,
         defringe: true,
       });
@@ -496,46 +689,21 @@ export async function removeImageBackground(
       };
     }
 
-    // Check optional server-side /api/remove-bg (configured via REMOVE_BG_API_KEY in Vercel/.env)
-    onProgress?.({ stage: 'Checking neural cutout service...', progress: 22 });
-    try {
-      const apiRes = await fetch('/api/remove-bg', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageDataUrl }),
-      });
-      const contentType = apiRes.headers.get('content-type') || '';
-      if (apiRes.ok && contentType.includes('application/json')) {
-        const payload = await apiRes.json();
-        if (payload?.ok && payload.transparentDataUrl) {
-          onProgress?.({ stage: 'Cloud AI transparent PNG ready', progress: 100 });
-          return {
-            ok: true,
-            transparentDataUrl: payload.transparentDataUrl,
-            engineUsed: 'ai-api',
-            backdropDetected: 'complex',
-          };
-        }
-      }
-    } catch {
-      // No server endpoint or local dev; fall cleanly to in-browser AI model
-    }
-
-    onProgress?.({ stage: 'Initializing high-precision AI subject model...', progress: 28 });
+    onProgress?.({ stage: 'Initializing fast AI subject model...', progress: 25 });
 
     const { removeBackground } = await import('@imgly/background-removal');
     const response = await fetch(imageDataUrl);
     const inputBlob = await response.blob();
 
     const resultBlob = await removeBackground(inputBlob, {
-      model: 'isnet_fp16',
+      model: 'isnet_quint8',
       output: {
         format: 'image/png',
-        quality: 0.96,
+        quality: 0.95,
       },
       progress: (key: string, current: number, total: number) => {
         const ratio = total > 0 ? current / total : 0;
-        const pct = Math.min(94, Math.max(30, Math.round(30 + ratio * 64)));
+        const pct = Math.min(94, Math.max(28, Math.round(28 + ratio * 66)));
         const stage = key.includes('fetch')
           ? 'Loading AI vision model...'
           : 'Segmenting main subject from background...';

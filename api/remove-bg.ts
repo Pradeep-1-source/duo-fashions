@@ -1,16 +1,21 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 
 /**
- * Optional Server-Side Cloud Background Removal (e.g., Remove.bg API)
- * Configure REMOVE_BG_API_KEY in Vercel Environment Variables.
- * When unset, cleanly informs frontend so client-side AI / Studio Matte takes over.
+ * Optional Server-Side Cloud Background Removal (Remove.bg API)
+ * Configure REMOVE_BG_API_KEY in Vercel Environment Variables or .env.local.
+ * GET returns configuration status; POST segments uploaded artwork server-side.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  const apiKey = process.env.REMOVE_BG_API_KEY?.trim();
+
+  if (req.method === 'GET') {
+    return res.status(200).json({ ok: true, configured: Boolean(apiKey) });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.REMOVE_BG_API_KEY?.trim();
   if (!apiKey) {
     return res.status(200).json({ ok: false, configured: false });
   }
