@@ -565,7 +565,7 @@ function Photo({
         className="max-h-full max-w-full w-auto h-auto object-contain select-none rounded-[10px]"
       />
       {discountBadge && (
-        <span className="absolute right-2 top-2 rounded-full bg-[#E85D3F] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-xs">
+        <span className="absolute right-2 top-2 rounded-full bg-[#141414] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#D4BE9E] shadow-xs">
           {discountBadge}
         </span>
       )}
@@ -1301,7 +1301,7 @@ export function ClothingRailHero({
       {(eyebrow || heading) && (
         <header className="relative z-10 flex flex-col items-center gap-2 px-6 pt-8 text-center">
           {eyebrow && (
-            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#E85D3F]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#8C6D46]">
               {eyebrow}
             </p>
           )}
@@ -1345,7 +1345,7 @@ export function ClothingRailHero({
             <button
               type="button"
               onClick={onRetry}
-              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#1C1917] px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#E85D3F] transition-colors cursor-pointer"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-5 py-2 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#9E7E52] transition-colors cursor-pointer"
             >
               <RefreshCw className="size-3.5" /> Retry Catalog
             </button>
@@ -1357,7 +1357,7 @@ export function ClothingRailHero({
           className="relative mx-auto my-8 flex max-w-2xl flex-col items-center gap-4 px-6 py-10 text-center"
         >
           <div className="w-full max-w-xl h-2.5 rounded-full bg-gradient-to-b from-stone-300 via-stone-100 to-stone-400 shadow-xs mb-3" />
-          <div className="flex size-12 items-center justify-center rounded-full bg-[#FAF5EB] text-[#E85D3F] border border-[#EAE2D6]">
+          <div className="flex size-12 items-center justify-center rounded-full bg-[#F3ECE1] text-[#8C6B3F] border border-[#E4D9C8]">
             <Sparkles className="size-5" />
           </div>
           <p className="max-w-md text-sm text-muted-foreground leading-relaxed">{emptyMessage}</p>
@@ -1372,7 +1372,7 @@ export function ClothingRailHero({
                 type="button"
                 aria-label="Scroll rack left"
                 onClick={() => scrollTrackBy(-1)}
-                className="absolute left-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#1C1917] shadow-md backdrop-blur-sm hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+                className="absolute left-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#141414] shadow-md backdrop-blur-sm hover:border-[#9E7E52] hover:text-[#9E7E52] transition-colors cursor-pointer"
               >
                 <ChevronLeft className="size-5" />
               </button>
@@ -1380,7 +1380,7 @@ export function ClothingRailHero({
                 type="button"
                 aria-label="Scroll rack right"
                 onClick={() => scrollTrackBy(1)}
-                className="absolute right-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#1C1917] shadow-md backdrop-blur-sm hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+                className="absolute right-3 top-1/2 z-40 -translate-y-1/2 flex size-10 items-center justify-center rounded-full border border-[#DFD6C7] bg-white/95 text-[#141414] shadow-md backdrop-blur-sm hover:border-[#9E7E52] hover:text-[#9E7E52] transition-colors cursor-pointer"
               >
                 <ChevronRight className="size-5" />
               </button>
@@ -1710,7 +1710,7 @@ export function ClothingRailHero({
                     </p>
                     {(current.priceText || current.tag) && (
                       <div className="inline-flex items-baseline gap-2">
-                        <span className="text-sm sm:text-base font-bold text-[#E85D3F]">
+                        <span className="text-sm sm:text-base font-bold text-[#8C6B3F]">
                           {current.priceText ?? current.tag}
                         </span>
                         {current.compareAtPriceText && (
@@ -1719,7 +1719,7 @@ export function ClothingRailHero({
                           </span>
                         )}
                         {current.discountBadge && (
-                          <span className="rounded-full bg-[#FFE8E0] px-2 py-0.5 text-[10px] font-bold text-[#C2410C]">
+                          <span className="rounded-full bg-[#F2E8D8] px-2 py-0.5 text-[10px] font-bold text-[#7D5F36]">
                             {current.discountBadge}
                           </span>
                         )}
@@ -1764,7 +1764,7 @@ export function ClothingRailHero({
                           type="button"
                           data-testid="rail-view-product"
                           onClick={() => onProductClick(current, currentIndex)}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#1C1917] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white shadow-sm hover:bg-[#E85D3F] transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[#141414] px-5 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white shadow-sm hover:bg-[#9E7E52] transition-colors cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                           {viewProductLabel}
@@ -1774,7 +1774,7 @@ export function ClothingRailHero({
                         type="button"
                         data-testid="rail-inspect-gallery"
                         onClick={() => openInspect(currentIndex)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#DFD6C7] bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C1917] hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#DFD6C7] bg-white px-4 py-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#141414] hover:border-[#9E7E52] hover:text-[#9E7E52] transition-colors cursor-pointer"
                       >
                         <RotateCw className="size-3.5" />
                         Front / Back &amp; Gallery
@@ -2158,7 +2158,7 @@ function Detail({
 
           {(item.priceText || item.tag) && (
             <div className="flex flex-wrap items-baseline justify-center gap-2.5 md:justify-start">
-              <span className="font-display text-2xl font-bold text-[#E85D3F]">
+              <span className="font-display text-2xl font-bold text-[#8C6B3F]">
                 {item.priceText ?? item.tag}
               </span>
               {item.compareAtPriceText && (
@@ -2167,7 +2167,7 @@ function Detail({
                 </span>
               )}
               {item.discountBadge && (
-                <span className="rounded-full bg-[#FFE8E0] px-2.5 py-0.5 text-xs font-bold text-[#C2410C]">
+                <span className="rounded-full bg-[#F2E8D8] px-2.5 py-0.5 text-xs font-bold text-[#7D5F36]">
                   {item.discountBadge}
                 </span>
               )}
@@ -2254,7 +2254,7 @@ function Detail({
                     }}
                     className={`h-14 w-12 overflow-hidden rounded-lg border-2 bg-white p-0.5 transition-all cursor-pointer ${
                       frontPhoto === url && side === "front"
-                        ? "border-[#E85D3F] scale-105"
+                        ? "border-[#A68555] scale-105"
                         : "border-border hover:border-foreground"
                     }`}
                   >

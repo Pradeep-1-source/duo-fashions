@@ -157,17 +157,17 @@ export function ArtworkUploaderPanel({
   };
 
   return (
-    <div className="rounded-[24px] border border-[#EDE6DA] bg-white p-6 space-y-4 shadow-xs">
+    <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-4 shadow-xs">
       <div className="flex items-center justify-between">
         <div>
           <span
             className={`inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] ${
-              side === 'front' ? 'bg-[#E6EEFF] text-[#2563EB]' : 'bg-[#EFE9FE] text-[#7C3AED]'
+              side === 'front' ? 'bg-[#F2E8D8] text-[#7A5C34]' : 'bg-[#EFE5D5] text-[#141414]'
             }`}
           >
             {side === 'front' ? 'Step 2 · Front Garment Canvas' : 'Step 3 · Back Garment Canvas'}
           </span>
-          <h3 className="font-display text-sm font-bold uppercase tracking-[0.12em] text-[#111827] mt-1.5">
+          <h3 className="font-display text-sm font-bold uppercase tracking-[0.12em] text-[#141414] mt-1.5">
             {title}
           </h3>
         </div>
@@ -186,7 +186,7 @@ export function ArtworkUploaderPanel({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] border border-[#E2D9C8] hover:border-[#111827] cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] border border-[#E2D9C8] hover:border-[#141414] cursor-pointer"
             >
               Change Image
             </button>
@@ -207,15 +207,15 @@ export function ArtworkUploaderPanel({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full rounded-2xl border-2 border-dashed border-[#A78BFA] hover:border-[#FF5A36] bg-[#FAF5EB] hover:bg-[#FFE8E0]/45 transition-colors p-7 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer"
+          className="w-full rounded-2xl border-2 border-dashed border-[#C2A67D] hover:border-[#A68555] bg-[#F3ECE1] hover:bg-[#EFE5D5]/55 transition-colors p-7 flex flex-col items-center justify-center text-center gap-2.5 cursor-pointer"
         >
-          <span className="w-11 h-11 rounded-2xl bg-white text-[#FF5A36] flex items-center justify-center shadow-xs">
+          <span className="w-11 h-11 rounded-2xl bg-white text-[#8C6B3F] flex items-center justify-center shadow-xs">
             <Upload className="w-5 h-5" />
           </span>
-          <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#111827]">
+          <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#141414]">
             {title}
           </span>
-          <span className="text-[11px] text-[#4B5563]">
+          <span className="text-[11px] text-[#5C564E]">
             JPG, JPEG, PNG, WEBP · Auto Background Removal Enabled
           </span>
         </button>
@@ -226,17 +226,17 @@ export function ArtworkUploaderPanel({
         <div className="space-y-4">
           {/* Processing Indicator */}
           {artwork.bgRemovalStatus === 'processing' && (
-            <div className="rounded-2xl bg-[#111827] text-white p-4 space-y-2">
+            <div className="rounded-2xl bg-[#141414] text-white p-4 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#FF7854] animate-pulse" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#D4B990] animate-pulse" />
                   {progressInfo.stage || 'Removing background...'}
                 </span>
                 <span>{progressInfo.progress}%</span>
               </div>
               <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#FF5A36] to-[#A78BFA] transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-[#C8AE86] to-[#8E6E44] transition-all duration-300"
                   style={{ width: `${progressInfo.progress}%` }}
                 />
               </div>
@@ -273,7 +273,7 @@ export function ArtworkUploaderPanel({
           )}
 
           {/* Background Removal Mode Toggle & Preview Before Applying */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAF5EB] p-2.5 border border-[#EDE6DA]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#F3ECE1] p-2.5 border border-[#E4D9C8]">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
@@ -281,8 +281,8 @@ export function ArtworkUploaderPanel({
                 onClick={() => onChange({ ...artwork, useBgRemoved: true })}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] border transition-colors cursor-pointer disabled:opacity-40 ${
                   artwork.useBgRemoved && artwork.processedDataUrl
-                    ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
-                    : 'bg-white text-[#111827] border-[#E2D9C8]'
+                    ? 'bg-[#9E7E52] text-white border-[#A68555]'
+                    : 'bg-white text-[#141414] border-[#E2D9C8]'
                 }`}
               >
                 {artwork.useBgRemoved && artwork.processedDataUrl && <Check className="w-3 h-3" />}
@@ -294,8 +294,8 @@ export function ArtworkUploaderPanel({
                 onClick={() => onChange({ ...artwork, useBgRemoved: false })}
                 className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] border transition-colors cursor-pointer ${
                   !artwork.useBgRemoved
-                    ? 'bg-[#111827] text-white border-[#111827]'
-                    : 'bg-white text-[#111827] border-[#E2D9C8]'
+                    ? 'bg-[#141414] text-white border-[#141414]'
+                    : 'bg-white text-[#141414] border-[#E2D9C8]'
                 }`}
               >
                 <ImageIcon className="w-3 h-3" /> Original Image
@@ -305,7 +305,7 @@ export function ArtworkUploaderPanel({
             <button
               type="button"
               onClick={() => setShowComparePreview((v) => !v)}
-              className="text-[10px] font-bold uppercase tracking-[0.12em] underline text-[#2563EB] hover:text-[#FF5A36] cursor-pointer pr-1"
+              className="text-[10px] font-bold uppercase tracking-[0.12em] underline text-[#8C6B3F] hover:text-[#8C6B3F] cursor-pointer pr-1"
             >
               {showComparePreview ? 'Hide Preview' : 'Preview Cutout'}
             </button>
@@ -313,13 +313,13 @@ export function ArtworkUploaderPanel({
 
           {/* Side-by-side Original vs Transparent PNG Preview */}
           {showComparePreview && (
-            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl border border-[#EDE6DA] bg-[#FFFDF8]">
+            <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl border border-[#E4D9C8] bg-[#FBF8F3]">
               <div className="space-y-1">
                 <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#6B7280]">
                   Original (Click to sample BG)
                 </p>
                 <div
-                  className="aspect-square rounded-xl border border-[#EDE6DA] bg-white overflow-hidden cursor-crosshair"
+                  className="aspect-square rounded-xl border border-[#E4D9C8] bg-white overflow-hidden cursor-crosshair"
                   title="Click any background pixel for manual color-key removal"
                   onClick={(ev) => {
                     const rect = ev.currentTarget.getBoundingClientRect();
@@ -340,7 +340,7 @@ export function ArtworkUploaderPanel({
                 <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#6B7280]">
                   Transparent PNG
                 </p>
-                <div className="aspect-square rounded-xl border border-[#EDE6DA] checkerboard-bg overflow-hidden flex items-center justify-center">
+                <div className="aspect-square rounded-xl border border-[#E4D9C8] checkerboard-bg overflow-hidden flex items-center justify-center">
                   {artwork.processedDataUrl ? (
                     <img
                       src={artwork.processedDataUrl}
@@ -359,7 +359,7 @@ export function ArtworkUploaderPanel({
 
               {/* Manual Cutout Tolerance Slider */}
               <div className="col-span-2 flex items-center justify-between gap-3 pt-1">
-                <label className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#4B5563] shrink-0">
+                <label className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#5C564E] shrink-0">
                   Tolerance ({manualTolerance})
                 </label>
                 <input
@@ -368,12 +368,12 @@ export function ArtworkUploaderPanel({
                   max={85}
                   value={manualTolerance}
                   onChange={(e) => setManualTolerance(Number(e.target.value))}
-                  className="flex-1 accent-[#FF5A36]"
+                  className="flex-1 accent-[#9E7E52]"
                 />
                 <button
                   type="button"
                   onClick={() => runManualFallback()}
-                  className="px-3 py-1.5 rounded-full bg-white border border-[#E2D9C8] text-[10px] font-bold uppercase tracking-[0.12em] hover:border-[#FF5A36] cursor-pointer"
+                  className="px-3 py-1.5 rounded-full bg-white border border-[#E2D9C8] text-[10px] font-bold uppercase tracking-[0.12em] hover:border-[#A68555] cursor-pointer"
                 >
                   Manual Key
                 </button>
@@ -381,7 +381,7 @@ export function ArtworkUploaderPanel({
                   type="button"
                   onClick={rerunAutoBgRemoval}
                   title="Re-run AI segmentation"
-                  className="p-1.5 rounded-full bg-white border border-[#E2D9C8] hover:border-[#111827] cursor-pointer"
+                  className="p-1.5 rounded-full bg-white border border-[#E2D9C8] hover:border-[#141414] cursor-pointer"
                 >
                   <RefreshCw className="w-3 h-3" />
                 </button>
@@ -430,13 +430,13 @@ export function ArtworkUploaderPanel({
               }}
               onPointerUp={() => setDragging(false)}
               onPointerCancel={() => setDragging(false)}
-              className="relative h-28 rounded-2xl border border-dashed border-[#DFD6C7] bg-[#FAF6EE] flex items-center justify-center overflow-hidden touch-none cursor-grab active:cursor-grabbing select-none"
+              className="relative h-28 rounded-2xl border border-dashed border-[#DFD6C7] bg-[#F3ECE1] flex items-center justify-center overflow-hidden touch-none cursor-grab active:cursor-grabbing select-none"
             >
               <span className="pointer-events-none text-[10px] uppercase tracking-[0.14em] text-[#8C6D46]">
                 Drag Artwork Position Inside Garment Zone
               </span>
               <div
-                className="pointer-events-none absolute w-11 h-11 rounded-xl bg-white/95 border border-[#E85D3F] shadow-sm p-1 flex items-center justify-center"
+                className="pointer-events-none absolute w-11 h-11 rounded-xl bg-white/95 border border-[#A68555] shadow-sm p-1 flex items-center justify-center"
                 style={{
                   left: `${50 + (artwork.placement.x / 0.9) * 100}%`,
                   top: `${42 + (artwork.placement.y / 0.9) * 100}%`,
@@ -468,7 +468,7 @@ export function ArtworkUploaderPanel({
                   step={0.01}
                   value={artwork.placement.x}
                   onChange={(e) => updatePlacement({ x: Number(e.target.value) })}
-                  className="w-full accent-[#FF5A36]"
+                  className="w-full accent-[#9E7E52]"
                 />
               </label>
 
@@ -484,7 +484,7 @@ export function ArtworkUploaderPanel({
                   step={0.01}
                   value={artwork.placement.y}
                   onChange={(e) => updatePlacement({ y: Number(e.target.value) })}
-                  className="w-full accent-[#FF5A36]"
+                  className="w-full accent-[#9E7E52]"
                 />
               </label>
 
@@ -500,7 +500,7 @@ export function ArtworkUploaderPanel({
                   step={0.02}
                   value={artwork.placement.scale}
                   onChange={(e) => updatePlacement({ scale: Number(e.target.value) })}
-                  className="w-full accent-[#FF5A36]"
+                  className="w-full accent-[#9E7E52]"
                 />
               </label>
 
@@ -516,7 +516,7 @@ export function ArtworkUploaderPanel({
                   step={1}
                   value={artwork.placement.rotation}
                   onChange={(e) => updatePlacement({ rotation: Number(e.target.value) })}
-                  className="w-full accent-[#FF5A36]"
+                  className="w-full accent-[#9E7E52]"
                 />
               </label>
             </div>

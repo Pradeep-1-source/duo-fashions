@@ -90,7 +90,7 @@ export function ProductCard({
           </span>
 
           {discountPct && (
-            <span className="bg-[#E85D3F] text-white px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.08em] shadow-xs">
+            <span className="bg-[#141414] text-[#D4BE9E] px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.08em] shadow-xs">
               -{discountPct}%
             </span>
           )}
@@ -132,7 +132,7 @@ export function ProductCard({
           </div>
 
           <Link to={`/product/${product.slug}`}>
-            <h3 className="font-display text-xs sm:text-base font-bold text-[#1C1917] mt-1 leading-snug line-clamp-2 group-hover:text-[#E85D3F] transition-colors">
+            <h3 className="font-display text-xs sm:text-base font-bold text-[#141414] mt-1 leading-snug line-clamp-2 group-hover:text-[#9E7E52] transition-colors">
               {product.name}
             </h3>
           </Link>
@@ -190,7 +190,7 @@ export function ProductCard({
             className={`inline-flex items-center justify-center gap-1 py-2 sm:py-2.5 rounded-full text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.08em] sm:tracking-[0.12em] transition-all cursor-pointer ${
               added
                 ? 'bg-[#059669] text-white'
-                : 'bg-[#1C1917] text-white hover:bg-[#E85D3F]'
+                : 'bg-[#141414] text-white hover:bg-[#C2A67D] hover:text-[#141414]'
             }`}
           >
             {added ? (

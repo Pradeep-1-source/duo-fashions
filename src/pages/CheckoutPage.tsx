@@ -46,20 +46,20 @@ export function CheckoutPage() {
   if (items.length === 0) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-24 text-center space-y-5">
-        <h1 className="font-display text-3xl font-bold uppercase text-[#111827]">Your Bag Is Empty</h1>
-        <p className="text-sm text-[#4B5563]">
+        <h1 className="font-display text-3xl font-bold uppercase text-[#141414]">Your Bag Is Empty</h1>
+        <p className="text-sm text-[#5C564E]">
           Add a garment or customize a T-shirt in 3D before proceeding to guest checkout.
         </p>
         <div className="flex justify-center gap-3">
           <Link
             to="/shop"
-            className="px-6 py-3 rounded-full border border-[#111827] text-[#111827] text-xs font-bold uppercase tracking-[0.16em]"
+            className="px-6 py-3 rounded-full border border-[#141414] text-[#141414] text-xs font-bold uppercase tracking-[0.16em]"
           >
             Browse Catalog
           </Link>
           <Link
             to="/customize"
-            className="px-6 py-3 rounded-full bg-gradient-to-r from-[#FF5A36] to-[#FF7854] text-white font-bold text-xs uppercase tracking-[0.16em]"
+            className="px-6 py-3 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] font-bold text-xs uppercase tracking-[0.16em]"
           >
             Launch 3D Studio
           </Link>
@@ -165,11 +165,11 @@ export function CheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen studio-glow-bg py-10 text-[#111827]">
+    <div className="min-h-screen studio-glow-bg py-10 text-[#141414]">
       <div className="max-w-[1320px] mx-auto px-4 sm:px-8">
         <Link
           to="/shop"
-          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#4B5563] hover:text-[#FF5A36] mb-6"
+          className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E] hover:text-[#8C6B3F] mb-6"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Continue Shopping
         </Link>
@@ -178,11 +178,11 @@ export function CheckoutPage() {
           {/* Guest Checkout Delivery Form */}
           <form
             onSubmit={handleCheckout}
-            className="lg:col-span-7 rounded-[24px] bg-white border border-[#EDE6DA] p-6 sm:p-8 space-y-6 shadow-xs"
+            className="lg:col-span-7 rounded-[24px] bg-white border border-[#E4D9C8] p-6 sm:p-8 space-y-6 shadow-xs"
             data-testid="checkout-form"
           >
-            <div className="border-b border-[#EDE6DA] pb-4">
-              <span className="inline-block px-3 py-1 rounded-full bg-[#E6EEFF] text-[#2563EB] text-[10px] font-bold uppercase tracking-[0.16em]">
+            <div className="border-b border-[#E4D9C8] pb-4">
+              <span className="inline-block px-3 py-1 rounded-full bg-[#F2E8D8] text-[#7A5C34] text-[10px] font-bold uppercase tracking-[0.16em]">
                 No Registration Required · Instant Guest Dispatch
               </span>
               <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight mt-2">
@@ -191,7 +191,7 @@ export function CheckoutPage() {
             </div>
 
             {!usingLiveBackend && (
-              <div className="rounded-2xl border border-[#DDD6FE] bg-[#F6F3FC] p-3.5 text-xs text-[#4B5563] flex items-start gap-2.5">
+              <div className="rounded-2xl border border-[#DDD6FE] bg-[#F6F3FC] p-3.5 text-xs text-[#5C564E] flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-[#7C3AED]" />
                 <span>
                   Running in local staging verification mode (live Supabase & Razorpay keys not set
@@ -210,7 +210,7 @@ export function CheckoutPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="space-y-1.5 text-xs">
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">
                   Customer Name *
                 </span>
                 <input
@@ -218,12 +218,12 @@ export function CheckoutPage() {
                   value={customer.customerName}
                   onChange={(e) => setCustomer({ ...customer, customerName: e.target.value })}
                   placeholder="Full Name"
-                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
                 />
               </label>
 
               <label className="space-y-1.5 text-xs">
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">
                   Mobile Number *
                 </span>
                 <input
@@ -233,13 +233,13 @@ export function CheckoutPage() {
                   value={customer.mobileNumber}
                   onChange={(e) => setCustomer({ ...customer, mobileNumber: e.target.value })}
                   placeholder="+91 98765 43210"
-                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
                 />
               </label>
             </div>
 
             <label className="space-y-1.5 text-xs block">
-              <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">
+              <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">
                 Email (Optional — for receipt)
               </span>
               <input
@@ -247,12 +247,12 @@ export function CheckoutPage() {
                 value={customer.email}
                 onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
               />
             </label>
 
             <label className="space-y-1.5 text-xs block">
-              <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">
+              <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">
                 Full Delivery Address *
               </span>
               <textarea
@@ -261,35 +261,35 @@ export function CheckoutPage() {
                 value={customer.fullAddress}
                 onChange={(e) => setCustomer({ ...customer, fullAddress: e.target.value })}
                 placeholder="House / Flat No., Street, Landmark"
-                className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
               />
             </label>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="space-y-1.5 text-xs">
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">City *</span>
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">City *</span>
                 <input
                   required
                   value={customer.city}
                   onChange={(e) => setCustomer({ ...customer, city: e.target.value })}
                   placeholder="Mumbai"
-                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
                 />
               </label>
 
               <label className="space-y-1.5 text-xs">
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">State *</span>
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">State *</span>
                 <input
                   required
                   value={customer.state}
                   onChange={(e) => setCustomer({ ...customer, state: e.target.value })}
                   placeholder="Maharashtra"
-                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
                 />
               </label>
 
               <label className="space-y-1.5 text-xs">
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563] block">
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E] block">
                   Pincode *
                 </span>
                 <input
@@ -298,7 +298,7 @@ export function CheckoutPage() {
                   value={customer.pincode}
                   onChange={(e) => setCustomer({ ...customer, pincode: e.target.value })}
                   placeholder="400001"
-                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FFFDF8] px-4 py-3 text-sm focus:outline-none focus:border-[#2563EB]"
+                  className="w-full rounded-2xl border border-[#E2D9C8] bg-[#FBF8F3] px-4 py-3 text-sm focus:outline-none focus:border-[#A68555]"
                 />
               </label>
             </div>
@@ -307,7 +307,7 @@ export function CheckoutPage() {
               type="submit"
               disabled={submitting}
               data-testid="pay-razorpay-button"
-              className="w-full py-4 rounded-full bg-gradient-to-r from-[#FF5A36] to-[#FF7854] text-white text-xs font-bold uppercase tracking-[0.2em] shadow-lg shadow-[#FF5A36]/25 hover:scale-[1.01] transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full py-4 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] text-xs font-bold uppercase tracking-[0.2em] shadow-lg shadow-[#9E7E52]/25 hover:scale-[1.01] transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Lock className="w-3.5 h-3.5" />
               {submitting
@@ -317,22 +317,22 @@ export function CheckoutPage() {
           </form>
 
           {/* Order Summary & Customization Preview Panel */}
-          <div className="lg:col-span-5 rounded-[24px] bg-white border border-[#EDE6DA] p-6 space-y-5 lg:sticky lg:top-24 shadow-xs">
-            <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] border-b border-[#EDE6DA] pb-3">
+          <div className="lg:col-span-5 rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 lg:sticky lg:top-24 shadow-xs">
+            <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] border-b border-[#E4D9C8] pb-3">
               Order Summary ({items.reduce((s, i) => s + i.quantity, 0)} Items)
             </h2>
 
-            <div className="divide-y divide-[#EDE6DA] max-h-[380px] overflow-y-auto pr-1">
+            <div className="divide-y divide-[#E4D9C8] max-h-[380px] overflow-y-auto pr-1">
               {items.map((item) => (
                 <div key={item.id} className="py-3.5 space-y-2">
                   <div className="flex gap-3">
                     <img
                       src={item.customization?.frontPreviewDataUrl || item.productImage}
                       alt={item.productName}
-                      className="w-16 h-20 rounded-xl object-cover border border-[#EDE6DA] bg-[#FAF5EB]"
+                      className="w-16 h-20 rounded-xl object-cover border border-[#E4D9C8] bg-[#F3ECE1]"
                     />
                     <div className="flex-1 text-xs space-y-1">
-                      <p className="font-bold text-[#111827]">{item.productName}</p>
+                      <p className="font-bold text-[#141414]">{item.productName}</p>
                       <p className="text-[#6B7280]">
                         {item.color.name} · Size {item.size} · Qty {item.quantity}
                       </p>
@@ -352,14 +352,14 @@ export function CheckoutPage() {
                         <img
                           src={item.customization.frontPreviewDataUrl}
                           alt="Front custom"
-                          className="w-10 h-12 rounded-lg object-cover border border-[#EDE6DA]"
+                          className="w-10 h-12 rounded-lg object-cover border border-[#E4D9C8]"
                         />
                       )}
                       {item.customization.backPreviewDataUrl && (
                         <img
                           src={item.customization.backPreviewDataUrl}
                           alt="Back custom"
-                          className="w-10 h-12 rounded-lg object-cover border border-[#EDE6DA]"
+                          className="w-10 h-12 rounded-lg object-cover border border-[#E4D9C8]"
                         />
                       )}
                     </div>
@@ -368,23 +368,23 @@ export function CheckoutPage() {
               ))}
             </div>
 
-            <div className="border-t border-[#EDE6DA] pt-4 space-y-2.5 text-sm">
-              <div className="flex justify-between text-xs text-[#4B5563]">
+            <div className="border-t border-[#E4D9C8] pt-4 space-y-2.5 text-sm">
+              <div className="flex justify-between text-xs text-[#5C564E]">
                 <span className="inline-flex items-center gap-1.5">
-                  <Scale className="w-3.5 h-3.5 text-[#2563EB]" /> Total Weight
+                  <Scale className="w-3.5 h-3.5 text-[#8C6B3F]" /> Total Weight
                 </span>
-                <span className="font-bold text-[#111827]">{totalWeightGrams} g</span>
+                <span className="font-bold text-[#141414]">{totalWeightGrams} g</span>
               </div>
 
               <div className="flex justify-between">
-                <span className="text-[#4B5563]">Product Subtotal</span>
+                <span className="text-[#5C564E]">Product Subtotal</span>
                 <span className="font-bold">₹{subtotal.toLocaleString('en-IN')}</span>
               </div>
 
               <div className="flex justify-between items-start gap-3">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 text-[#4B5563]">
-                    <Truck className="w-3.5 h-3.5 text-[#FF5A36]" /> Shipping Charges
+                  <span className="inline-flex items-center gap-1.5 text-[#5C564E]">
+                    <Truck className="w-3.5 h-3.5 text-[#8C6B3F]" /> Shipping Charges
                   </span>
                   <p className="text-[11px] text-[#6B7280] mt-0.5">{shipping.breakdownText}</p>
                 </div>
@@ -393,11 +393,11 @@ export function CheckoutPage() {
                 </span>
               </div>
 
-              <div className="pt-3 border-t border-[#EDE6DA] flex justify-between items-baseline">
+              <div className="pt-3 border-t border-[#E4D9C8] flex justify-between items-baseline">
                 <span className="text-xs uppercase tracking-[0.16em] font-bold">
                   Final Total
                 </span>
-                <span className="font-display text-2xl font-bold text-[#111827]">
+                <span className="font-display text-2xl font-bold text-[#141414]">
                   ₹{grandTotal.toLocaleString('en-IN')}
                 </span>
               </div>

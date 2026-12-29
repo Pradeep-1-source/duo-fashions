@@ -21,10 +21,10 @@ const CustomizePage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center bg-[#FFFDF8]">
+    <div className="min-h-[60vh] flex items-center justify-center bg-[#FBF8F3]">
       <div className="text-center space-y-2">
-        <div className="w-7 h-7 border-2 border-[#FF5A36] border-t-[#2563EB] rounded-full animate-spin mx-auto" />
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#2563EB]">
+        <div className="w-7 h-7 border-2 border-[#A68555] border-t-[#141414] rounded-full animate-spin mx-auto" />
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B3F]">
           Loading 3D Studio...
         </p>
       </div>
@@ -37,7 +37,7 @@ function AppShell() {
   const isAdminRoute = location.pathname.startsWith('/admin');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#FFFDF8] text-[#111827]">
+    <div className="min-h-screen flex flex-col bg-[#FBF8F3] text-[#141414]">
       {!isAdminRoute && <Navbar />}
       {!isAdminRoute && <CartDrawer />}
 

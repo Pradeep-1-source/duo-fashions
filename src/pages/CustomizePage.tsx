@@ -154,33 +154,33 @@ export function CustomizePage() {
   };
 
   return (
-    <div className="min-h-screen studio-glow-bg text-[#111827]">
+    <div className="min-h-screen studio-glow-bg text-[#141414]">
       {/* Studio Header Bar */}
-      <div className="border-b border-[#EDE6DA] bg-white/80 backdrop-blur-md">
+      <div className="border-b border-[#E4D9C8] bg-white/80 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE9FE] text-[#6D28D9] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em]">
-              <Sparkles className="w-3 h-3 text-[#FF5A36]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFE5D5] text-[#6D28D9] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.18em]">
+              <Sparkles className="w-3 h-3 text-[#8C6B3F]" />
               Live 3D Garment Atelier · Auto Subject Cutout
             </span>
             <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight uppercase mt-2">
               Customize Your T-Shirt
             </h1>
           </div>
-          <div className="flex items-center gap-6 text-xs text-[#4B5563]">
-            <div className="bg-[#FAF5EB] px-4 py-2 rounded-2xl border border-[#EDE6DA]">
+          <div className="flex items-center gap-6 text-xs text-[#5C564E]">
+            <div className="bg-[#F3ECE1] px-4 py-2 rounded-2xl border border-[#E4D9C8]">
               <span className="block text-[10px] uppercase tracking-[0.14em] text-[#6B7280]">
                 Garment Weight
               </span>
-              <span className="font-bold text-[#111827]">
+              <span className="font-bold text-[#141414]">
                 {unitWeightGrams}g / unit ({unitWeightGrams * quantity}g total)
               </span>
             </div>
-            <div className="bg-[#FFE8E0] px-4 py-2 rounded-2xl border border-[#FFD1C2]">
-              <span className="block text-[10px] uppercase tracking-[0.14em] text-[#FF5A36] font-semibold">
+            <div className="bg-[#EFE5D5] px-4 py-2 rounded-2xl border border-[#FFD1C2]">
+              <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8C6B3F] font-semibold">
                 Total Estimate
               </span>
-              <span className="font-display text-lg font-bold text-[#111827]">
+              <span className="font-display text-lg font-bold text-[#141414]">
                 ₹{totalPrice.toLocaleString('en-IN')}
               </span>
             </div>
@@ -208,10 +208,10 @@ export function CustomizePage() {
               type="button"
               onClick={() => setCameraView('front')}
               className={`rounded-[20px] border p-2.5 bg-white text-left transition-all cursor-pointer shadow-xs ${
-                cameraView === 'front' ? 'border-[#FF5A36] ring-2 ring-[#FF5A36]/25' : 'border-[#EDE6DA]'
+                cameraView === 'front' ? 'border-[#A68555] ring-2 ring-[#A68555]/25' : 'border-[#E4D9C8]'
               }`}
             >
-              <div className="aspect-[4/5] rounded-2xl bg-[#FAF5EB] overflow-hidden">
+              <div className="aspect-[4/5] rounded-2xl bg-[#F3ECE1] overflow-hidden">
                 {frontPreviewUrl && (
                   <img
                     src={frontPreviewUrl}
@@ -220,7 +220,7 @@ export function CustomizePage() {
                   />
                 )}
               </div>
-              <p className="mt-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#111827]">
+              <p className="mt-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#141414]">
                 Front View {frontArtwork ? '· Art On' : ''}
               </p>
             </button>
@@ -229,10 +229,10 @@ export function CustomizePage() {
               type="button"
               onClick={() => setCameraView('back')}
               className={`rounded-[20px] border p-2.5 bg-white text-left transition-all cursor-pointer shadow-xs ${
-                cameraView === 'back' ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25' : 'border-[#EDE6DA]'
+                cameraView === 'back' ? 'border-[#A68555] ring-2 ring-[#A68555]/25' : 'border-[#E4D9C8]'
               }`}
             >
-              <div className="aspect-[4/5] rounded-2xl bg-[#FAF5EB] overflow-hidden">
+              <div className="aspect-[4/5] rounded-2xl bg-[#F3ECE1] overflow-hidden">
                 {backPreviewUrl && (
                   <img
                     src={backPreviewUrl}
@@ -241,14 +241,14 @@ export function CustomizePage() {
                   />
                 )}
               </div>
-              <p className="mt-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#111827]">
+              <p className="mt-2 text-[10px] uppercase tracking-[0.14em] font-bold text-[#141414]">
                 Back View {backArtwork ? '· Art On' : ''}
               </p>
             </button>
 
-            <div className="col-span-2 rounded-[20px] border border-[#EDE6DA] bg-white p-4 flex flex-col justify-between text-xs shadow-xs">
+            <div className="col-span-2 rounded-[20px] border border-[#E4D9C8] bg-white p-4 flex flex-col justify-between text-xs shadow-xs">
               <div className="space-y-1.5">
-                <p className="text-[10px] uppercase tracking-[0.18em] text-[#2563EB] font-bold">
+                <p className="text-[10px] uppercase tracking-[0.18em] text-[#8C6B3F] font-bold">
                   Configuration Summary
                 </p>
                 <div className="flex justify-between">
@@ -273,9 +273,9 @@ export function CustomizePage() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#EDE6DA] flex items-center justify-between">
+              <div className="pt-3 border-t border-[#E4D9C8] flex items-center justify-between">
                 <span className="text-[#6B7280]">Studio Print Fee</span>
-                <span className="font-bold text-[#FF5A36]">
+                <span className="font-bold text-[#8C6B3F]">
                   {hasCustomArtwork ? `+₹${surcharge}` : 'Blank (₹0)'}
                 </span>
               </div>
@@ -286,9 +286,9 @@ export function CustomizePage() {
         {/* Right Controls Column */}
         <div className="lg:col-span-5 space-y-5">
           {/* STEP 1: Select T-Shirt Silhouette, Color, Size, Quantity */}
-          <div className="rounded-[24px] border border-[#EDE6DA] bg-white p-6 space-y-5 shadow-xs">
+          <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-5 shadow-xs">
             <div>
-              <span className="inline-block px-3 py-0.5 rounded-full bg-[#FFE8E0] text-[#FF5A36] text-[10px] font-bold uppercase tracking-[0.16em]">
+              <span className="inline-block px-3 py-0.5 rounded-full bg-[#F2E8D8] text-[#7A5C34] text-[10px] font-bold uppercase tracking-[0.16em]">
                 Step 1 · Garment Foundation
               </span>
               <h2 className="font-display text-base font-bold uppercase tracking-[0.1em] mt-1.5">
@@ -320,8 +320,8 @@ export function CustomizePage() {
                   onClick={() => setFit(option.id)}
                   className={`p-4 rounded-2xl text-left border transition-all cursor-pointer ${
                     fit === option.id
-                      ? 'border-[#111827] bg-[#111827] text-white shadow-md'
-                      : 'border-[#EDE6DA] bg-[#FAF5EB] text-[#111827] hover:border-[#FF5A36]'
+                      ? 'border-[#141414] bg-[#141414] text-white shadow-md'
+                      : 'border-[#E4D9C8] bg-[#F3ECE1] text-[#141414] hover:border-[#A68555]'
                   }`}
                 >
                   <p className="text-xs font-bold uppercase tracking-[0.1em]">
@@ -336,7 +336,7 @@ export function CustomizePage() {
                   </p>
                   <p
                     className={`text-xs font-bold mt-2 ${
-                      fit === option.id ? 'text-[#FF7854]' : 'text-[#111827]'
+                      fit === option.id ? 'text-[#D4B990]' : 'text-[#141414]'
                     }`}
                   >
                     ₹{option.price.toLocaleString('en-IN')}
@@ -348,7 +348,7 @@ export function CustomizePage() {
             {/* Color Selector */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="uppercase tracking-[0.16em] font-semibold text-[#4B5563]">
+                <span className="uppercase tracking-[0.16em] font-semibold text-[#5C564E]">
                   Colour
                 </span>
                 <span className="font-bold">{selectedColor.name}</span>
@@ -365,7 +365,7 @@ export function CustomizePage() {
                       aria-label={`Select color ${c.name}`}
                       className={`w-8 h-8 rounded-full border transition-transform cursor-pointer ${
                         active
-                          ? 'ring-2 ring-[#FF5A36] ring-offset-2 scale-110 border-black/30'
+                          ? 'ring-2 ring-[#A68555] ring-offset-2 scale-110 border-black/30'
                           : 'border-black/20 hover:scale-105'
                       }`}
                       style={{ backgroundColor: c.hex }}
@@ -378,7 +378,7 @@ export function CustomizePage() {
             {/* Size & Quantity Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#4B5563]">
+                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
                   Size
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -389,8 +389,8 @@ export function CustomizePage() {
                       onClick={() => setSelectedSize(sz)}
                       className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                         selectedSize === sz
-                          ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
-                          : 'bg-white text-[#111827] border-[#E2D9C8] hover:border-[#111827]'
+                          ? 'bg-[#9E7E52] text-white border-[#A68555]'
+                          : 'bg-white text-[#141414] border-[#E2D9C8] hover:border-[#141414]'
                       }`}
                     >
                       {sz}
@@ -400,7 +400,7 @@ export function CustomizePage() {
               </div>
 
               <div className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#4B5563]">
+                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
                   Quantity
                 </span>
                 <div className="inline-flex items-center rounded-full border border-[#E2D9C8] bg-white p-1">
@@ -408,7 +408,7 @@ export function CustomizePage() {
                     type="button"
                     aria-label="Decrease quantity"
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="p-2 rounded-full hover:bg-[#FAF5EB] cursor-pointer"
+                    className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
                   >
                     <Minus className="w-3.5 h-3.5" />
                   </button>
@@ -417,7 +417,7 @@ export function CustomizePage() {
                     type="button"
                     aria-label="Increase quantity"
                     onClick={() => setQuantity((q) => q + 1)}
-                    className="p-2 rounded-full hover:bg-[#FAF5EB] cursor-pointer"
+                    className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                   </button>
@@ -445,16 +445,16 @@ export function CustomizePage() {
           />
 
           {/* Final Actions: RESET DESIGN & ADD TO CART */}
-          <div className="rounded-[24px] border border-[#EDE6DA] bg-white p-6 space-y-3 shadow-xs">
+          <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-3 shadow-xs">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-[#4B5563]">
+              <span className="text-[#5C564E]">
                 Unit Price {hasCustomArtwork ? '(incl. Custom Print)' : ''}
               </span>
               <span className="font-bold">₹{unitPrice.toLocaleString('en-IN')}</span>
             </div>
             <div className="flex items-center justify-between text-base font-bold">
               <span>Total ({quantity} pcs)</span>
-              <span className="font-display text-2xl text-[#111827]">
+              <span className="font-display text-2xl text-[#141414]">
                 ₹{totalPrice.toLocaleString('en-IN')}
               </span>
             </div>
@@ -463,7 +463,7 @@ export function CustomizePage() {
               <button
                 type="button"
                 onClick={handleResetDesign}
-                className="sm:col-span-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-full border border-[#E2D9C8] text-[#111827] text-xs uppercase tracking-[0.14em] font-bold hover:bg-[#FAF5EB] transition-colors cursor-pointer"
+                className="sm:col-span-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-full border border-[#E2D9C8] text-[#141414] text-xs uppercase tracking-[0.14em] font-bold hover:bg-[#F3ECE1] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset
@@ -474,7 +474,7 @@ export function CustomizePage() {
                 disabled={addingToCart}
                 onClick={handleAddToCart}
                 data-testid="customizer-add-to-cart"
-                className="sm:col-span-2 inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-gradient-to-r from-[#FF5A36] to-[#FF7854] text-white text-xs uppercase tracking-[0.18em] font-bold shadow-lg shadow-[#FF5A36]/25 hover:scale-[1.01] transition-all cursor-pointer disabled:opacity-60"
+                className="sm:col-span-2 inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] text-xs uppercase tracking-[0.18em] font-bold shadow-lg shadow-[#9E7E52]/25 hover:scale-[1.01] transition-all cursor-pointer disabled:opacity-60"
               >
                 {addedToast ? (
                   <>

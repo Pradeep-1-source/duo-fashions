@@ -206,7 +206,7 @@ export function TShirtCanvas({
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-[24px] bg-[#FAF5EB] border border-[#EDE6DA] shadow-[0_14px_40px_-14px_rgba(17,24,39,0.12)] select-none ${className}`}
+      className={`relative w-full overflow-hidden rounded-[24px] bg-[#F3ECE1] border border-[#E4D9C8] shadow-[0_14px_40px_-14px_rgba(17,24,39,0.12)] select-none ${className}`}
       data-testid="tshirt-3d-viewer"
     >
       {/* Vibrant Studio Glow Backdrop */}
@@ -214,14 +214,14 @@ export function TShirtCanvas({
         className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage:
-            'radial-gradient(circle at 20% 20%, rgba(255,90,54,0.12), transparent 45%), radial-gradient(circle at 80% 22%, rgba(37,99,235,0.10), transparent 45%), radial-gradient(circle at 50% 80%, rgba(167,139,250,0.14), transparent 55%), radial-gradient(circle at 50% 42%, #FFFDF8 0%, #F4EFE6 100%)',
+            'radial-gradient(circle at 20% 20%, rgba(194,166,125,0.12), transparent 45%), radial-gradient(circle at 80% 22%, rgba(20,20,20,0.10), transparent 45%), radial-gradient(circle at 50% 80%, rgba(166,133,85,0.14), transparent 55%), radial-gradient(circle at 50% 42%, #FBF8F3 0%, #F4EFE6 100%)',
         }}
       />
 
       {/* Top Left Studio Telemetry Badge */}
       <div className="pointer-events-none absolute top-4 left-4 z-10 flex items-center gap-2">
-        <span className="inline-flex items-center gap-2 rounded-full bg-white/90 backdrop-blur-md border border-[#EDE6DA] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#111827] shadow-xs">
-          <span className="h-2 w-2 rounded-full bg-[#FF5A36] animate-pulse" />
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E4D9C8] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#141414] shadow-xs">
+          <span className="h-2 w-2 rounded-full bg-[#9E7E52] animate-pulse" />
           3D GARMENT STUDIO · {fit === 'oversized' ? 'OVERSIZED 250G' : 'REGULAR 200G'}
         </span>
       </div>
@@ -235,8 +235,8 @@ export function TShirtCanvas({
             title="Toggle 360° Auto-Rotate"
             className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.14em] border transition-colors cursor-pointer shadow-xs ${
               autoRotate
-                ? 'bg-[#FF5A36] text-white border-[#FF5A36]'
-                : 'bg-white/92 text-[#111827] border-[#E2D9C8] hover:border-[#111827]'
+                ? 'bg-[#9E7E52] text-white border-[#A68555]'
+                : 'bg-white/92 text-[#141414] border-[#E2D9C8] hover:border-[#141414]'
             }`}
           >
             <RefreshCw className={`w-3 h-3 ${autoRotate ? 'animate-spin' : ''}`} />
@@ -247,7 +247,7 @@ export function TShirtCanvas({
           type="button"
           onClick={() => setZoomState((s) => ({ dir: 1, nonce: s.nonce + 1 }))}
           aria-label="Zoom in"
-          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#111827] hover:border-[#111827] transition-colors cursor-pointer shadow-xs"
+          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#141414] hover:border-[#141414] transition-colors cursor-pointer shadow-xs"
         >
           <ZoomIn className="w-3.5 h-3.5" />
         </button>
@@ -255,7 +255,7 @@ export function TShirtCanvas({
           type="button"
           onClick={() => setZoomState((s) => ({ dir: -1, nonce: s.nonce + 1 }))}
           aria-label="Zoom out"
-          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#111827] hover:border-[#111827] transition-colors cursor-pointer shadow-xs"
+          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#141414] hover:border-[#141414] transition-colors cursor-pointer shadow-xs"
         >
           <ZoomOut className="w-3.5 h-3.5" />
         </button>
@@ -263,7 +263,7 @@ export function TShirtCanvas({
           type="button"
           onClick={() => selectPreset('threeQuarter')}
           aria-label="Reset 3D view"
-          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#111827] hover:border-[#111827] transition-colors cursor-pointer shadow-xs"
+          className="p-2 rounded-full bg-white/92 border border-[#E2D9C8] text-[#141414] hover:border-[#141414] transition-colors cursor-pointer shadow-xs"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>
@@ -360,8 +360,8 @@ export function TShirtCanvas({
               onClick={() => selectPreset(tab.id)}
               className={`px-3.5 py-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] transition-colors cursor-pointer ${
                 isActive
-                  ? 'bg-[#111827] text-white'
-                  : 'text-[#4B5563] hover:text-[#FF5A36]'
+                  ? 'bg-[#141414] text-white'
+                  : 'text-[#5C564E] hover:text-[#8C6B3F]'
               }`}
             >
               {tab.label}
@@ -372,7 +372,7 @@ export function TShirtCanvas({
 
       {/* Drag Hint */}
       <div className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-4 left-5 z-10 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
-        <Eye className="w-3 h-3 text-[#2563EB]" />
+        <Eye className="w-3 h-3 text-[#8C6B3F]" />
         <span>Drag to Rotate · Scroll to Zoom</span>
       </div>
     </div>

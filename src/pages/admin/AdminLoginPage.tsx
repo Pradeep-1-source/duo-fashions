@@ -68,7 +68,7 @@ export function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0F172A] via-[#111827] to-[#1E1B4B] text-white flex items-center justify-center px-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#0F172A] via-[#141414] to-[#1E1B4B] text-white flex items-center justify-center px-4">
       <div className="w-full max-w-md rounded-[28px] border border-white/10 bg-white/5 backdrop-blur-xl p-8 space-y-6 shadow-2xl">
         <div className="space-y-2 text-center">
           <img
@@ -108,7 +108,7 @@ export function AdminLoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="admin@duofashions.com"
-              className="w-full rounded-2xl bg-[#0F172A] border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A36]"
+              className="w-full rounded-2xl bg-[#0F172A] border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-[#A68555]"
             />
           </label>
 
@@ -122,14 +122,14 @@ export function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-2xl bg-[#0F172A] border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-[#FF5A36]"
+              className="w-full rounded-2xl bg-[#0F172A] border border-white/15 px-4 py-3 text-sm text-white focus:outline-none focus:border-[#A68555]"
             />
           </label>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#FF5A36] to-[#FF7854] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#FF5A36]/25 hover:scale-[1.01] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#9E7E52]/25 hover:scale-[1.01] transition-all inline-flex items-center justify-center gap-2 cursor-pointer"
           >
             <Lock className="w-3.5 h-3.5" />
             {loading ? 'Verifying...' : 'Enter Dashboard'}

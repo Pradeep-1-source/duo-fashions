@@ -396,7 +396,7 @@ export function AdminDashboardPage() {
       weight_grams: Number(editingProduct.weight_grams ?? 250),
       fit: (editingProduct.fit as GarmentFit) || 'oversized',
       print_style: editingProduct.print_style || cat?.name,
-      card_bg: editingProduct.card_bg || '#F6F1E7',
+      card_bg: editingProduct.card_bg || '#F3ECE1',
       is_customizable: editingProduct.is_customizable ?? true,
       is_featured: editingProduct.is_featured ?? false,
       is_trending: editingProduct.is_trending ?? false,
@@ -676,9 +676,9 @@ export function AdminDashboardPage() {
   if (!authorized) return null;
 
   return (
-    <div className="min-h-screen bg-[#FFFDF8] text-[#111827] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#FBF8F3] text-[#141414] flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="w-full lg:w-68 bg-[#111827] text-white shrink-0 flex flex-col justify-between border-r border-white/10">
+      <aside className="w-full lg:w-68 bg-[#141414] text-white shrink-0 flex flex-col justify-between border-r border-white/10">
         <div>
           <div className="px-6 py-6 border-b border-white/10 flex items-center gap-3">
             <img
@@ -690,7 +690,7 @@ export function AdminDashboardPage() {
               <p className="font-display text-base font-bold tracking-[0.16em] uppercase text-white">
                 DUO FASHIONS
               </p>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#FF7854] mt-0.5">
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#D4B990] mt-0.5">
                 Admin Command Center
               </p>
             </div>
@@ -714,7 +714,7 @@ export function AdminDashboardPage() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs uppercase tracking-[0.12em] transition-colors cursor-pointer ${
                   activeTab === tab.id
-                    ? 'bg-gradient-to-r from-[#FF5A36] to-[#FF7854] text-white font-bold shadow-md'
+                    ? 'bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] font-bold shadow-md'
                     : 'text-slate-300 hover:bg-white/10'
                 }`}
               >
@@ -746,7 +746,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight">
                   Storefront Overview
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Manage products, variant stock, categories, 3D customizer colors, customer
                   addresses, and weight-based shipping.
                 </p>
@@ -757,7 +757,7 @@ export function AdminDashboardPage() {
                   setActiveTab('products');
                   openNewProductForm();
                 }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" /> Quick Add Product
               </button>
@@ -765,22 +765,22 @@ export function AdminDashboardPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
               {[
-                { label: 'Total Orders', value: stats.totalOrders, pill: 'bg-[#FFE8E0] text-[#FF5A36]' },
+                { label: 'Total Orders', value: stats.totalOrders, pill: 'bg-[#F2E8D8] text-[#7A5C34]' },
                 {
                   label: 'Total Revenue',
                   value: `₹${stats.totalRevenue.toLocaleString('en-IN')}`,
                   pill: 'bg-[#E3F5EC] text-[#059669]',
                 },
-                { label: 'Total Products', value: stats.totalProducts, pill: 'bg-[#E6EEFF] text-[#2563EB]' },
+                { label: 'Total Products', value: stats.totalProducts, pill: 'bg-[#F2E8D8] text-[#7A5C34]' },
                 { label: 'Pending Orders', value: stats.pendingOrders, pill: 'bg-[#FFF0DB] text-[#D97706]' },
-                { label: 'Customization Orders', value: stats.customOrders, pill: 'bg-[#EFE9FE] text-[#7C3AED]' },
+                { label: 'Customization Orders', value: stats.customOrders, pill: 'bg-[#EFE5D5] text-[#141414]' },
                 { label: 'Active Categories', value: categories.length, pill: 'bg-[#FCE7F3] text-[#DB2777]' },
               ].map((kpi) => (
-                <div key={kpi.label} className="rounded-[22px] bg-white border border-[#EDE6DA] p-6 shadow-xs">
+                <div key={kpi.label} className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 shadow-xs">
                   <span className={`inline-block px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.16em] ${kpi.pill}`}>
                     {kpi.label}
                   </span>
-                  <p className="font-display text-3xl font-bold mt-3 text-[#111827]">{kpi.value}</p>
+                  <p className="font-display text-3xl font-bold mt-3 text-[#141414]">{kpi.value}</p>
                 </div>
               ))}
             </div>
@@ -795,7 +795,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                   Products, Variants & Gallery
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Configure colours, sizes, per-size stock counts, weight in grams, and multiple
                   product gallery photos.
                 </p>
@@ -803,7 +803,7 @@ export function AdminDashboardPage() {
               <button
                 type="button"
                 onClick={openNewProductForm}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Product
               </button>
@@ -812,17 +812,17 @@ export function AdminDashboardPage() {
             {editingProduct && (
               <form
                 onSubmit={handleSaveProduct}
-                className="rounded-[24px] bg-white border-2 border-[#FF5A36]/40 p-6 sm:p-8 space-y-6 shadow-md"
+                className="rounded-[24px] bg-white border-2 border-[#A68555]/40 p-6 sm:p-8 space-y-6 shadow-md"
                 data-testid="admin-product-form"
               >
-                <div className="flex items-center justify-between border-b border-[#EDE6DA] pb-4">
+                <div className="flex items-center justify-between border-b border-[#E4D9C8] pb-4">
                   <h2 className="font-display text-base font-bold uppercase tracking-[0.14em]">
                     {editingProduct.id ? 'Edit Product' : 'Create New Product'}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setEditingProduct(null)}
-                    className="p-1.5 rounded-full hover:bg-[#FAF5EB] cursor-pointer"
+                    className="p-1.5 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -831,7 +831,7 @@ export function AdminDashboardPage() {
                 {/* Basic Specs */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Product Name *
                     </span>
                     <input
@@ -841,12 +841,12 @@ export function AdminDashboardPage() {
                         setEditingProduct({ ...editingProduct, name: e.target.value })
                       }
                       placeholder="e.g. Tokyo Drift Oversized Tee"
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     />
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Category *
                     </span>
                     <select
@@ -854,7 +854,7 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setEditingProduct({ ...editingProduct, category_id: e.target.value })
                       }
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     >
                       {categories.map((c) => (
                         <option key={c.id} value={c.id}>
@@ -865,7 +865,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Garment Fit
                     </span>
                     <select
@@ -876,7 +876,7 @@ export function AdminDashboardPage() {
                           fit: e.target.value as GarmentFit,
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     >
                       <option value="oversized">Oversized</option>
                       <option value="regular">Regular Fit</option>
@@ -884,7 +884,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Selling Price (₹) *
                     </span>
                     <input
@@ -895,12 +895,12 @@ export function AdminDashboardPage() {
                       onChange={(e) =>
                         setEditingProduct({ ...editingProduct, price: Number(e.target.value) })
                       }
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     />
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Compare-At / MRP (₹, Optional)
                     </span>
                     <input
@@ -915,12 +915,12 @@ export function AdminDashboardPage() {
                         })
                       }
                       placeholder="e.g. 1899"
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     />
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Weight (Grams) *
                     </span>
                     <input
@@ -934,15 +934,15 @@ export function AdminDashboardPage() {
                           weight_grams: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     />
                   </label>
                 </div>
 
                 {/* Colour Options Section */}
-                <div className="rounded-2xl bg-[#FAF6EE] border border-[#EAE2D6] p-4 space-y-3">
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#111827]">
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414]">
                       Product Colour Options ({(editingProduct.available_colors ?? []).length} selected)
                     </span>
                     <div className="flex items-center gap-2">
@@ -962,7 +962,7 @@ export function AdminDashboardPage() {
                       <button
                         type="button"
                         onClick={addCustomProductColor}
-                        className="px-3 py-1.5 rounded-full bg-[#111827] text-white text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer"
+                        className="px-3 py-1.5 rounded-full bg-[#141414] text-white text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer"
                       >
                         + Add Colour
                       </button>
@@ -986,8 +986,8 @@ export function AdminDashboardPage() {
                           onClick={() => toggleProductColor(c)}
                           className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                             active
-                              ? 'bg-[#111827] text-white border-[#111827]'
-                              : 'bg-white text-[#4B5563] border-[#DFD6C7] hover:border-[#111827]'
+                              ? 'bg-[#141414] text-white border-[#141414]'
+                              : 'bg-white text-[#5C564E] border-[#DFD6C7] hover:border-[#141414]'
                           }`}
                         >
                           <span
@@ -1002,9 +1002,9 @@ export function AdminDashboardPage() {
                 </div>
 
                 {/* Size & Per-Size Stock Count */}
-                <div className="rounded-2xl bg-[#FAF6EE] border border-[#EAE2D6] p-4 space-y-3">
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#111827]">
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414]">
                       Sizes & Per-Size Stock Count
                     </span>
                     <span className="text-xs font-semibold text-[#059669]">
@@ -1021,7 +1021,7 @@ export function AdminDashboardPage() {
                           key={sz}
                           className={`rounded-xl border p-2.5 space-y-2 transition-colors ${
                             enabled
-                              ? 'bg-white border-[#FF5A36]'
+                              ? 'bg-white border-[#A68555]'
                               : 'bg-white/50 border-[#DFD6C7] opacity-65'
                           }`}
                         >
@@ -1050,10 +1050,10 @@ export function AdminDashboardPage() {
                 </div>
 
                 {/* Multiple Product Gallery Images Section */}
-                <div className="rounded-2xl bg-[#FAF6EE] border border-[#EAE2D6] p-4 space-y-3">
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#111827] block">
+                      <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
                         Multiple Product Gallery Images ({(editingProduct.images ?? []).length})
                       </span>
                       <span className="text-[11px] text-[#6B7280]">
@@ -1062,7 +1062,7 @@ export function AdminDashboardPage() {
                       </span>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#111827] text-white text-xs font-bold uppercase tracking-[0.12em] cursor-pointer hover:bg-[#FF5A36] transition-colors">
+                    <label className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#141414] text-white text-xs font-bold uppercase tracking-[0.12em] cursor-pointer hover:bg-[#9E7E52] transition-colors">
                       <ImagePlus className="w-3.5 h-3.5" />
                       {productImageUploading ? 'Uploading...' : 'Upload Images'}
                       <input
@@ -1087,7 +1087,7 @@ export function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={addGalleryUrl}
-                      className="px-4 py-2 rounded-xl border border-[#DFD6C7] bg-white text-xs font-bold hover:border-[#111827] cursor-pointer"
+                      className="px-4 py-2 rounded-xl border border-[#DFD6C7] bg-white text-xs font-bold hover:border-[#141414] cursor-pointer"
                     >
                       Add URL
                     </button>
@@ -1099,7 +1099,7 @@ export function AdminDashboardPage() {
                         <div
                           key={img.id}
                           className={`relative rounded-xl overflow-hidden border-2 bg-white ${
-                            idx === 0 || img.is_primary ? 'border-[#FF5A36]' : 'border-[#DFD6C7]'
+                            idx === 0 || img.is_primary ? 'border-[#A68555]' : 'border-[#DFD6C7]'
                           }`}
                         >
                           <img
@@ -1112,7 +1112,7 @@ export function AdminDashboardPage() {
                               type="button"
                               onClick={() => setPrimaryGalleryImage(img.id)}
                               className={`inline-flex items-center gap-1 font-bold cursor-pointer ${
-                                idx === 0 || img.is_primary ? 'text-[#FF5A36]' : 'text-[#6B7280]'
+                                idx === 0 || img.is_primary ? 'text-[#8C6B3F]' : 'text-[#6B7280]'
                               }`}
                             >
                               <Star className="w-3 h-3 fill-current" />
@@ -1134,7 +1134,7 @@ export function AdminDashboardPage() {
 
                 {/* Description & Storefront Flags */}
                 <label className="block space-y-1.5 text-xs">
-                  <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Description
                   </span>
                   <textarea
@@ -1143,7 +1143,7 @@ export function AdminDashboardPage() {
                     onChange={(e) =>
                       setEditingProduct({ ...editingProduct, description: e.target.value })
                     }
-                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#FF5A36]"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                   />
                 </label>
 
@@ -1218,7 +1218,7 @@ export function AdminDashboardPage() {
                 <div className="flex items-center gap-3 pt-2">
                   <button
                     type="submit"
-                    className="px-7 py-3 rounded-full bg-[#FF5A36] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer shadow-sm"
+                    className="px-7 py-3 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
                   >
                     Save Product
                   </button>
@@ -1233,9 +1233,9 @@ export function AdminDashboardPage() {
               </form>
             )}
 
-            <div className="rounded-[22px] bg-white border border-[#EDE6DA] overflow-x-auto shadow-xs">
+            <div className="rounded-[22px] bg-white border border-[#E4D9C8] overflow-x-auto shadow-xs">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF5EB] border-b border-[#EDE6DA] uppercase tracking-[0.14em] text-[#4B5563]">
+                <thead className="bg-[#F3ECE1] border-b border-[#E4D9C8] uppercase tracking-[0.14em] text-[#5C564E]">
                   <tr>
                     <th className="p-4">Product</th>
                     <th className="p-4">Category</th>
@@ -1247,21 +1247,21 @@ export function AdminDashboardPage() {
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDE6DA]">
+                <tbody className="divide-y divide-[#E4D9C8]">
                   {adminProducts.map((p) => (
                     <tr key={p.id}>
                       <td className="p-4 font-medium flex items-center gap-3">
                         <img
                           src={p.images[0]?.url || '/images/hanging-cream-fighter.jpg'}
                           alt={p.name}
-                          className="w-11 h-14 rounded-lg object-cover border border-[#EDE6DA]"
+                          className="w-11 h-14 rounded-lg object-cover border border-[#E4D9C8]"
                         />
                         <div>
-                          <p className="font-bold text-[#111827]">{p.name}</p>
+                          <p className="font-bold text-[#141414]">{p.name}</p>
                           <p className="text-[11px] text-[#6B7280] capitalize">{p.fit} fit</p>
                         </div>
                       </td>
-                      <td className="p-4 text-[#4B5563]">{p.category_name}</td>
+                      <td className="p-4 text-[#5C564E]">{p.category_name}</td>
                       <td className="p-4">
                         <div className="flex items-center gap-1 mb-1">
                           {p.available_colors.map((c) => (
@@ -1303,13 +1303,13 @@ export function AdminDashboardPage() {
                           {p.is_active !== false ? 'Published' : 'Draft (Hidden)'}
                         </button>
                       </td>
-                      <td className="p-4 text-[#4B5563]">{p.images.length} photos</td>
+                      <td className="p-4 text-[#5C564E]">{p.images.length} photos</td>
                       <td className="p-4 text-right space-x-2">
                         <button
                           type="button"
                           aria-label="Edit product"
                           onClick={() => openEditProductForm(p)}
-                          className="p-2 rounded-xl border border-[#DFD6C7] hover:border-[#111827] cursor-pointer"
+                          className="p-2 rounded-xl border border-[#DFD6C7] hover:border-[#141414] cursor-pointer"
                           title="Edit"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -1340,7 +1340,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                   Category Management
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Add, edit, or delete storefront T-shirt categories. Changes sync across Shop
                   navigation and product forms immediately.
                 </p>
@@ -1355,7 +1355,7 @@ export function AdminDashboardPage() {
                     display_order: categories.length + 1,
                   })
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Category
               </button>
@@ -1364,7 +1364,7 @@ export function AdminDashboardPage() {
             {editingCategory && (
               <form
                 onSubmit={handleSaveCategory}
-                className="rounded-[24px] bg-white border-2 border-[#FF5A36]/40 p-6 space-y-4 text-xs shadow-sm"
+                className="rounded-[24px] bg-white border-2 border-[#A68555]/40 p-6 space-y-4 text-xs shadow-sm"
                 data-testid="admin-category-form"
               >
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.14em]">
@@ -1373,7 +1373,7 @@ export function AdminDashboardPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Category Name *
                     </span>
                     <input
@@ -1383,12 +1383,12 @@ export function AdminDashboardPage() {
                         setEditingCategory({ ...editingCategory, name: e.target.value })
                       }
                       placeholder="e.g. Anime T-shirts"
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
                     />
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       URL Slug (Auto if blank)
                     </span>
                     <input
@@ -1397,12 +1397,12 @@ export function AdminDashboardPage() {
                         setEditingCategory({ ...editingCategory, slug: e.target.value })
                       }
                       placeholder="anime-t-shirts"
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
                     />
                   </label>
 
                   <label className="space-y-1.5">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Display Order
                     </span>
                     <input
@@ -1415,13 +1415,13 @@ export function AdminDashboardPage() {
                           display_order: Number(e.target.value),
                         })
                       }
-                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm"
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
                     />
                   </label>
                 </div>
 
                 <label className="block space-y-1.5">
-                  <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Description
                   </span>
                   <textarea
@@ -1430,14 +1430,14 @@ export function AdminDashboardPage() {
                     onChange={(e) =>
                       setEditingCategory({ ...editingCategory, description: e.target.value })
                     }
-                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
                   />
                 </label>
 
                 <div className="flex gap-3 pt-1">
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold uppercase tracking-[0.14em] cursor-pointer"
+                    className="px-6 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold uppercase tracking-[0.14em] cursor-pointer"
                   >
                     Save Category
                   </button>
@@ -1458,11 +1458,11 @@ export function AdminDashboardPage() {
                 return (
                   <div
                     key={cat.id}
-                    className="rounded-[22px] bg-white border border-[#EDE6DA] p-6 flex flex-col justify-between gap-4 shadow-xs"
+                    className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 flex flex-col justify-between gap-4 shadow-xs"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#FAF5EB] text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6D46]">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#F3ECE1] text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6D46]">
                           Order #{cat.display_order} · {count} products
                         </span>
                         <div className="flex gap-1.5">
@@ -1470,7 +1470,7 @@ export function AdminDashboardPage() {
                             type="button"
                             aria-label="Edit category"
                             onClick={() => setEditingCategory(cat)}
-                            className="p-1.5 rounded-lg border border-[#DFD6C7] hover:border-[#111827] cursor-pointer"
+                            className="p-1.5 rounded-lg border border-[#DFD6C7] hover:border-[#141414] cursor-pointer"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
@@ -1484,9 +1484,9 @@ export function AdminDashboardPage() {
                           </button>
                         </div>
                       </div>
-                      <h3 className="font-display text-lg font-bold text-[#111827]">{cat.name}</h3>
+                      <h3 className="font-display text-lg font-bold text-[#141414]">{cat.name}</h3>
                       <p className="text-[11px] font-mono text-[#6B7280]">/shop/{cat.slug}</p>
-                      <p className="text-xs text-[#4B5563] leading-relaxed">{cat.description}</p>
+                      <p className="text-xs text-[#5C564E] leading-relaxed">{cat.description}</p>
                     </div>
                   </div>
                 );
@@ -1503,7 +1503,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                   Order & Address Management
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Inspect customer delivery addresses, download individual dispatch slips or export
                   all orders & addresses as CSV.
                 </p>
@@ -1512,7 +1512,7 @@ export function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={exportAllOrdersCsv}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#111827] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF5A36] transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#141414] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#9E7E52] transition-colors cursor-pointer"
                 >
                   <FileSpreadsheet className="w-4 h-4" /> Export All Addresses (CSV)
                 </button>
@@ -1520,7 +1520,7 @@ export function AdminDashboardPage() {
             </div>
 
             {orders.length === 0 ? (
-              <div className="rounded-[22px] bg-white border border-[#EDE6DA] p-12 text-center text-sm text-[#4B5563]">
+              <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
                 No orders placed yet. Complete a guest checkout to inspect live orders and download
                 customer addresses here.
               </div>
@@ -1529,9 +1529,9 @@ export function AdminDashboardPage() {
                 {orders.map((ord) => (
                   <div
                     key={ord.id}
-                    className="rounded-[22px] bg-white border border-[#EDE6DA] p-6 space-y-4 shadow-xs"
+                    className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EDE6DA] pb-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4D9C8] pb-4">
                       <div>
                         <p className="font-mono text-sm font-bold">{ord.order_number}</p>
                         <p className="text-xs text-[#6B7280]">
@@ -1543,9 +1543,9 @@ export function AdminDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
-                        <span className="text-xs text-[#4B5563]">
+                        <span className="text-xs text-[#5C564E]">
                           {ord.total_weight_grams}g · Shipping ₹{ord.shipping_charge} · Total{' '}
-                          <strong className="text-[#111827]">
+                          <strong className="text-[#141414]">
                             ₹{ord.grand_total.toLocaleString('en-IN')}
                           </strong>
                         </span>
@@ -1554,7 +1554,7 @@ export function AdminDashboardPage() {
                           type="button"
                           onClick={() => downloadOrderAddressSlip(ord)}
                           data-testid={`download-address-${ord.order_number}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF5EB] border border-[#DFD6C7] text-[11px] font-bold uppercase tracking-[0.12em] text-[#111827] hover:border-[#FF5A36] hover:text-[#FF5A36] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F3ECE1] border border-[#DFD6C7] text-[11px] font-bold uppercase tracking-[0.12em] text-[#141414] hover:border-[#A68555] hover:text-[#8C6B3F] cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" /> Address Slip
                         </button>
@@ -1564,7 +1564,7 @@ export function AdminDashboardPage() {
                           onChange={(e) =>
                             updateOrderStatus(ord.id, e.target.value as OrderStatus)
                           }
-                          className="rounded-full border border-[#111827] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.12em] bg-white"
+                          className="rounded-full border border-[#141414] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.12em] bg-white"
                         >
                           <option value="pending">Pending</option>
                           <option value="confirmed">Confirmed</option>
@@ -1577,19 +1577,19 @@ export function AdminDashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                      <div className="rounded-2xl bg-[#FAF6EE] p-4 space-y-1">
+                      <div className="rounded-2xl bg-[#F3ECE1] p-4 space-y-1">
                         <p className="uppercase tracking-[0.14em] font-bold text-[#8C6D46]">
                           Customer Contact
                         </p>
                         <p className="font-bold text-sm">{ord.customer_name}</p>
-                        <p className="text-[#4B5563]">{ord.mobile_number}</p>
-                        {ord.email && <p className="text-[#4B5563]">{ord.email}</p>}
+                        <p className="text-[#5C564E]">{ord.mobile_number}</p>
+                        {ord.email && <p className="text-[#5C564E]">{ord.email}</p>}
                       </div>
-                      <div className="rounded-2xl bg-[#FAF6EE] p-4 space-y-1">
-                        <p className="inline-flex items-center gap-1 uppercase tracking-[0.14em] font-bold text-[#E85D3F]">
+                      <div className="rounded-2xl bg-[#F3ECE1] p-4 space-y-1">
+                        <p className="inline-flex items-center gap-1 uppercase tracking-[0.14em] font-bold text-[#8C6B3F]">
                           <MapPin className="w-3.5 h-3.5" /> Delivery Address
                         </p>
-                        <p className="text-[#111827] font-medium leading-relaxed">
+                        <p className="text-[#141414] font-medium leading-relaxed">
                           {ord.full_address}, {ord.city}, {ord.state} — {ord.pincode}
                         </p>
                       </div>
@@ -1608,14 +1608,14 @@ export function AdminDashboardPage() {
               <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                 Custom Design Print Queue
               </h1>
-              <p className="text-xs text-[#4B5563] mt-1">
+              <p className="text-xs text-[#5C564E] mt-1">
                 Review final front/back previews and download original high-res uploaded artwork
                 for production printing.
               </p>
             </div>
 
             {customOrderItems.length === 0 ? (
-              <div className="rounded-[22px] bg-white border border-[#EDE6DA] p-12 text-center text-sm text-[#4B5563]">
+              <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
                 No custom-printed T-shirt orders received yet.
               </div>
             ) : (
@@ -1625,10 +1625,10 @@ export function AdminDashboardPage() {
                   return (
                     <div
                       key={item.id}
-                      className="rounded-[22px] bg-white border border-[#EDE6DA] p-6 space-y-5 shadow-xs"
+                      className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs"
                       data-testid="admin-custom-design-card"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#EDE6DA] pb-3">
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4D9C8] pb-3">
                         <div>
                           <p className="font-mono text-sm font-bold">
                             {orderNumber} — {customerName}
@@ -1638,7 +1638,7 @@ export function AdminDashboardPage() {
                             Qty: {item.quantity}
                           </p>
                         </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#111827] text-white px-3.5 py-1">
+                        <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#141414] text-white px-3.5 py-1">
                           <span
                             className="w-2.5 h-2.5 rounded-full border border-white/40"
                             style={{ backgroundColor: item.color_hex }}
@@ -1649,9 +1649,9 @@ export function AdminDashboardPage() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs">
                         {/* Front Uploaded & BG-Removed Cutout */}
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5">
+                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
                               Front Print Artwork
                             </p>
                             {cd?.processed_front_url && (
@@ -1660,7 +1660,7 @@ export function AdminDashboardPage() {
                               </span>
                             )}
                           </div>
-                          <div className="aspect-square rounded-xl bg-[#FAF5EB] checkerboard-bg flex items-center justify-center overflow-hidden">
+                          <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
                             {cd?.processed_front_url || cd?.original_front_url ? (
                               <img
                                 src={cd.processed_front_url || cd.original_front_url || ''}
@@ -1697,7 +1697,7 @@ export function AdminDashboardPage() {
                                     `${orderNumber}-front-original.png`
                                   )
                                 }
-                                className="w-full py-2 rounded-full bg-[#FF5A36] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#FF7854]"
+                                className="w-full py-2 rounded-full bg-[#9E7E52] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#856840]"
                               >
                                 <Download className="w-3 h-3" /> Download Original
                               </button>
@@ -1706,12 +1706,12 @@ export function AdminDashboardPage() {
                         </div>
 
                         {/* Final Front Preview */}
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5 flex flex-col justify-between">
+                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
                           <div className="space-y-2">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#2563EB]">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
                               Final Front Preview
                             </p>
-                            <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
+                            <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
                               {cd?.final_front_preview_url ? (
                                 <img
                                   src={cd.final_front_preview_url}
@@ -1732,7 +1732,7 @@ export function AdminDashboardPage() {
                                   `${orderNumber}-front-preview.png`
                                 )
                               }
-                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#111827] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#111827]"
+                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
                             >
                               <Download className="w-3 h-3" /> Download Preview
                             </button>
@@ -1740,7 +1740,7 @@ export function AdminDashboardPage() {
                         </div>
 
                         {/* Back Uploaded & BG-Removed Cutout */}
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5">
+                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5">
                           <div className="flex items-center justify-between">
                             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
                               Back Print Artwork
@@ -1751,7 +1751,7 @@ export function AdminDashboardPage() {
                               </span>
                             )}
                           </div>
-                          <div className="aspect-square rounded-xl bg-[#FAF5EB] checkerboard-bg flex items-center justify-center overflow-hidden">
+                          <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
                             {cd?.processed_back_url || cd?.original_back_url ? (
                               <img
                                 src={cd.processed_back_url || cd.original_back_url || ''}
@@ -1788,7 +1788,7 @@ export function AdminDashboardPage() {
                                     `${orderNumber}-back-original.png`
                                   )
                                 }
-                                className="w-full py-2 rounded-full bg-[#2563EB] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#1D4ED8]"
+                                className="w-full py-2 rounded-full bg-[#141414] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#9E7E52]"
                               >
                                 <Download className="w-3 h-3" /> Download Original
                               </button>
@@ -1797,12 +1797,12 @@ export function AdminDashboardPage() {
                         </div>
 
                         {/* Final Back Preview */}
-                        <div className="rounded-2xl border border-[#EDE6DA] p-3.5 space-y-2.5 flex flex-col justify-between">
+                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
                           <div className="space-y-2">
                             <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
                               Final Back Preview
                             </p>
-                            <div className="aspect-square rounded-xl bg-[#FAF5EB] flex items-center justify-center overflow-hidden">
+                            <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
                               {cd?.final_back_preview_url ? (
                                 <img
                                   src={cd.final_back_preview_url}
@@ -1823,7 +1823,7 @@ export function AdminDashboardPage() {
                                   `${orderNumber}-back-preview.png`
                                 )
                               }
-                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#111827] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#111827]"
+                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
                             >
                               <Download className="w-3 h-3" /> Download Preview
                             </button>
@@ -1846,7 +1846,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                   3D Customizer Studio Colour Control
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Control the exact T-shirt colours available to customers when they visit the
                   <code className="font-mono mx-1">/customize</code> 3D Studio, plus printing fee &
                   banner text.
@@ -1860,7 +1860,7 @@ export function AdminDashboardPage() {
             </div>
 
             {/* Active Colours Allowed on /customize */}
-            <div className="rounded-[24px] bg-white border border-[#EDE6DA] p-6 space-y-5 shadow-xs">
+            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs">
               <div>
                 <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
                   Available Colours in /customize ({activeCustomizerColors.length} Active)
@@ -1874,7 +1874,7 @@ export function AdminDashboardPage() {
                 {activeCustomizerColors.map((c) => (
                   <div
                     key={c.name}
-                    className="inline-flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full bg-[#FAF6EE] border border-[#DFD6C7] text-xs font-bold"
+                    className="inline-flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full bg-[#F3ECE1] border border-[#DFD6C7] text-xs font-bold"
                   >
                     <span
                       className="w-4 h-4 rounded-full border border-black/20"
@@ -1895,7 +1895,7 @@ export function AdminDashboardPage() {
               </div>
 
               {/* Quick Toggle from Standard Palette */}
-              <div className="pt-2 border-t border-[#EDE6DA] space-y-2">
+              <div className="pt-2 border-t border-[#E4D9C8] space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">
                   Quick Add from Palette
                 </p>
@@ -1910,7 +1910,7 @@ export function AdminDashboardPage() {
                         key={c.name}
                         type="button"
                         onClick={() => toggleCustomizerColor(c)}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-dashed border-[#DFD6C7] text-xs font-semibold hover:border-[#FF5A36] cursor-pointer"
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-dashed border-[#DFD6C7] text-xs font-semibold hover:border-[#A68555] cursor-pointer"
                       >
                         <span
                           className="w-3.5 h-3.5 rounded-full border border-black/20"
@@ -1926,14 +1926,14 @@ export function AdminDashboardPage() {
               {/* Add Any Custom Hex Colour */}
               <form
                 onSubmit={addCustomCustomizerColor}
-                className="pt-3 border-t border-[#EDE6DA] flex flex-wrap items-center gap-3"
+                className="pt-3 border-t border-[#E4D9C8] flex flex-wrap items-center gap-3"
               >
                 <input
                   required
                   value={customizerColorName}
                   onChange={(e) => setCustomizerColorName(e.target.value)}
                   placeholder="New colour name (e.g. Sage Olive)"
-                  className="rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2 text-xs w-60"
+                  className="rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2 text-xs w-60"
                 />
                 <input
                   type="color"
@@ -1943,7 +1943,7 @@ export function AdminDashboardPage() {
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-[#FF5A36] text-white text-xs font-bold uppercase tracking-[0.14em] cursor-pointer"
+                  className="px-5 py-2 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.14em] cursor-pointer"
                 >
                   Add Customizer Colour
                 </button>
@@ -1951,13 +1951,13 @@ export function AdminDashboardPage() {
             </div>
 
             {/* Store Settings & Surcharge */}
-            <div className="rounded-[24px] bg-white border border-[#EDE6DA] p-6 space-y-4 shadow-xs text-xs">
+            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs text-xs">
               <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
                 Custom Print Pricing & Banner
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <label className="space-y-1.5">
-                  <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Custom Printing Surcharge (₹)
                   </span>
                   <input
@@ -1970,12 +1970,12 @@ export function AdminDashboardPage() {
                         customization_surcharge: Number(e.target.value),
                       })
                     }
-                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm font-bold"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm font-bold"
                   />
                 </label>
 
                 <label className="space-y-1.5">
-                  <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Top Announcement Banner
                   </span>
                   <input
@@ -1987,7 +1987,7 @@ export function AdminDashboardPage() {
                         announcement_text: e.target.value,
                       })
                     }
-                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FFFDF8] px-3.5 py-2.5 text-sm"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
                   />
                 </label>
               </div>
@@ -2003,7 +2003,7 @@ export function AdminDashboardPage() {
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
                   Weight-Based Shipping Management
                 </h1>
-                <p className="text-xs text-[#4B5563] mt-1">
+                <p className="text-xs text-[#5C564E] mt-1">
                   Configure weight slabs in grams. Cart & server-side checkout automatically update
                   from these rules.
                 </p>
@@ -2022,16 +2022,16 @@ export function AdminDashboardPage() {
                     sort_order: shippingRules.length + 1,
                   })
                 }
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Shipping Slab
               </button>
             </div>
 
-            <div className="rounded-[22px] bg-white border border-[#EDE6DA] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+            <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
               <div className="flex items-center gap-3 text-xs">
-                <Scale className="w-4 h-4 text-[#2563EB]" />
-                <span className="uppercase tracking-[0.14em] font-semibold text-[#4B5563]">
+                <Scale className="w-4 h-4 text-[#8C6B3F]" />
+                <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E]">
                   Live Weight Rule Tester:
                 </span>
                 <input
@@ -2046,7 +2046,7 @@ export function AdminDashboardPage() {
               </div>
               <div className="text-xs text-right">
                 <p className="text-[#6B7280]">{testShippingPreview.breakdownText}</p>
-                <p className="font-display text-lg font-bold text-[#111827]">
+                <p className="font-display text-lg font-bold text-[#141414]">
                   Shipping Charge: ₹{testShippingPreview.shippingCharge}
                 </p>
               </div>
@@ -2055,14 +2055,14 @@ export function AdminDashboardPage() {
             {editingRule && (
               <form
                 onSubmit={handleSaveShippingRule}
-                className="rounded-[22px] bg-white border border-[#FF5A36] p-6 space-y-4 text-xs shadow-sm"
+                className="rounded-[22px] bg-white border border-[#A68555] p-6 space-y-4 text-xs shadow-sm"
               >
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em]">
                   {editingRule.id ? 'Edit Shipping Slab' : 'New Shipping Slab'}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Rule Name *
                     </span>
                     <input
@@ -2075,7 +2075,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Min Weight (Grams) *
                     </span>
                     <input
@@ -2094,7 +2094,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Max Weight (Blank = Unlimited)
                     </span>
                     <input
@@ -2114,7 +2114,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Delivery Charge (₹) *
                     </span>
                     <input
@@ -2130,7 +2130,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Extra Step Weight (Grams, Optional)
                     </span>
                     <input
@@ -2150,7 +2150,7 @@ export function AdminDashboardPage() {
                   </label>
 
                   <label className="space-y-1">
-                    <span className="uppercase tracking-[0.12em] font-semibold text-[#4B5563] block">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                       Extra Charge Per Step (₹, Optional)
                     </span>
                     <input
@@ -2184,7 +2184,7 @@ export function AdminDashboardPage() {
                 <div className="flex gap-3 pt-2">
                   <button
                     type="submit"
-                    className="px-6 py-2.5 rounded-full bg-[#FF5A36] text-white font-bold uppercase tracking-[0.14em] hover:bg-[#FF7854] cursor-pointer"
+                    className="px-6 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer"
                   >
                     Save Shipping Rule
                   </button>
@@ -2199,9 +2199,9 @@ export function AdminDashboardPage() {
               </form>
             )}
 
-            <div className="rounded-[22px] bg-white border border-[#EDE6DA] overflow-x-auto shadow-xs">
+            <div className="rounded-[22px] bg-white border border-[#E4D9C8] overflow-x-auto shadow-xs">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#FAF5EB] border-b border-[#EDE6DA] uppercase tracking-[0.14em] text-[#4B5563]">
+                <thead className="bg-[#F3ECE1] border-b border-[#E4D9C8] uppercase tracking-[0.14em] text-[#5C564E]">
                   <tr>
                     <th className="p-4">Slab Name</th>
                     <th className="p-4">Weight Range</th>
@@ -2211,7 +2211,7 @@ export function AdminDashboardPage() {
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EDE6DA]">
+                <tbody className="divide-y divide-[#E4D9C8]">
                   {shippingRules.map((rule) => (
                     <tr key={rule.id}>
                       <td className="p-4 font-medium">{rule.name}</td>

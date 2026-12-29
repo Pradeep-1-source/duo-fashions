@@ -50,7 +50,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         onClick={onClose}
-        className="fixed inset-0 z-50 bg-[#1C1917]/50 backdrop-blur-xs flex items-center justify-center p-4"
+        className="fixed inset-0 z-50 bg-[#141414]/50 backdrop-blur-xs flex items-center justify-center p-4"
         data-testid="quick-view-modal"
       >
         <motion.div
@@ -58,19 +58,19 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-3xl bg-[#FFFDF8] rounded-[26px] border border-[#EAE2D6] overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2"
+          className="relative w-full max-w-3xl bg-[#FBF8F3] rounded-[26px] border border-[#E4D9C8] overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2"
         >
           <button
             type="button"
             onClick={onClose}
             aria-label="Close quick view"
-            className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/90 text-[#1C1917] hover:bg-[#E85D3F] hover:text-white transition-colors cursor-pointer shadow-sm"
+            className="absolute top-4 right-4 z-10 p-2 rounded-full bg-white/90 text-[#141414] hover:bg-[#9E7E52] hover:text-white transition-colors cursor-pointer shadow-sm"
           >
             <X className="w-4 h-4" />
           </button>
 
           {/* Left Image Gallery */}
-          <div className="bg-[#F6F1E7] p-5 flex flex-col gap-3">
+          <div className="bg-[#F3ECE1] p-5 flex flex-col gap-3">
             <div className="aspect-[3/4] rounded-[20px] overflow-hidden bg-white">
               <img
                 src={activeImage}
@@ -86,7 +86,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                     type="button"
                     onClick={() => setActiveImageIdx(idx)}
                     className={`w-16 h-20 rounded-xl overflow-hidden border-2 cursor-pointer ${
-                      activeImageIdx === idx ? 'border-[#E85D3F]' : 'border-transparent opacity-70'
+                      activeImageIdx === idx ? 'border-[#A68555]' : 'border-transparent opacity-70'
                     }`}
                   >
                     <img src={img.url} alt={img.alt_text} className="w-full h-full object-cover" />
@@ -102,11 +102,11 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               <span className="inline-block px-3 py-1 rounded-full bg-[#F2EAE0] text-[#8C6D46] text-[10px] font-bold uppercase tracking-[0.16em]">
                 {product.category_name} · {product.weight_grams}G
               </span>
-              <h2 className="font-display text-2xl font-bold text-[#1C1917] leading-tight">
+              <h2 className="font-display text-2xl font-bold text-[#141414] leading-tight">
                 {product.name}
               </h2>
               <div className="flex items-baseline gap-2.5">
-                <span className="font-display text-xl font-bold text-[#1C1917]">
+                <span className="font-display text-xl font-bold text-[#141414]">
                   ₹{product.price.toLocaleString('en-IN')}
                 </span>
                 {product.compare_at_price && (
@@ -120,7 +120,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               {/* Colours */}
               <div className="space-y-1.5 pt-1">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6E675F]">
-                  Colour: <span className="text-[#1C1917]">{activeColor.name}</span>
+                  Colour: <span className="text-[#141414]">{activeColor.name}</span>
                 </p>
                 <div className="flex gap-2">
                   {product.available_colors.map((c, idx) => (
@@ -131,7 +131,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                       title={c.name}
                       className={`w-7 h-7 rounded-full border cursor-pointer ${
                         selectedColorIdx === idx
-                          ? 'ring-2 ring-[#E85D3F] ring-offset-2'
+                          ? 'ring-2 ring-[#A68555] ring-offset-2'
                           : 'border-black/20'
                       }`}
                       style={{ backgroundColor: c.hex }}
@@ -153,8 +153,8 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                       onClick={() => setSelectedSize(sz)}
                       className={`px-3 py-1 rounded-full text-xs font-semibold border cursor-pointer ${
                         activeSize === sz
-                          ? 'bg-[#1C1917] text-white border-[#1C1917]'
-                          : 'bg-white text-[#1C1917] border-[#E2D9C8]'
+                          ? 'bg-[#141414] text-white border-[#141414]'
+                          : 'bg-white text-[#141414] border-[#E2D9C8]'
                       }`}
                     >
                       {sz}
@@ -189,7 +189,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               <button
                 type="button"
                 onClick={handleAdd}
-                className="w-full py-3.5 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.16em] hover:bg-[#D44C30] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.16em] hover:bg-[#856840] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShoppingBag className="w-4 h-4" />
                 Add to Cart — ₹{(product.price * quantity).toLocaleString('en-IN')}
@@ -199,7 +199,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                 <Link
                   to={`/product/${product.slug}`}
                   onClick={onClose}
-                  className="font-semibold underline underline-offset-4 hover:text-[#E85D3F]"
+                  className="font-semibold underline underline-offset-4 hover:text-[#8C6B3F]"
                 >
                   View Full Details
                 </Link>
@@ -207,7 +207,7 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
                   <Link
                     to={`/customize?product=${product.slug}`}
                     onClick={onClose}
-                    className="inline-flex items-center gap-1 font-semibold text-[#8C6D46] hover:text-[#1C1917]"
+                    className="inline-flex items-center gap-1 font-semibold text-[#8C6D46] hover:text-[#141414]"
                   >
                     <Sparkles className="w-3 h-3" /> Customize in 3D
                   </Link>

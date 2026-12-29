@@ -54,7 +54,7 @@ export function HomePage() {
         name: p.name,
         description: p.description,
         kind: kindBySlug(p),
-        color: p.available_colors[0]?.hex || '#1C1917',
+        color: p.available_colors[0]?.hex || '#141414',
         image: galleryUrls[0],
         backImage: galleryUrls[1],
         galleryImages: galleryUrls,
@@ -88,7 +88,7 @@ export function HomePage() {
   };
 
   return (
-    <div className="bg-[#FFFDF8] text-[#1C1917] overflow-x-hidden">
+    <div className="bg-[#FBF8F3] text-[#141414] overflow-x-hidden">
       <QuickViewModal
         product={quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
@@ -96,13 +96,13 @@ export function HomePage() {
 
       {/* 1. LARGE FASHION HERO BANNER (Real Models, Zero 3D) */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pt-6 pb-12">
-        <div className="relative rounded-[26px] overflow-hidden bg-[#F3ECE0] border border-[#EAE2D6] min-h-[540px] lg:min-h-[620px] flex items-end lg:items-center">
+        <div className="relative rounded-[26px] overflow-hidden bg-[#F3ECE0] border border-[#E4D9C8] min-h-[540px] lg:min-h-[620px] flex items-end lg:items-center">
           <img
             src="/images/hero-editorial-models.jpg"
             alt="DUO FASHIONS Models Wearing Printed Oversized T-Shirts"
             className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#1C1917]/80 via-[#1C1917]/38 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/80 via-[#141414]/38 to-transparent" />
 
           <motion.div
             initial={{ opacity: 0, y: 24 }}
@@ -116,7 +116,7 @@ export function HomePage() {
 
             <h1 className="font-display text-4xl sm:text-6xl lg:text-[66px] font-bold tracking-[-0.02em] leading-[0.98] uppercase">
               WEAR YOUR STYLE.{' '}
-              <span className="text-[#FF7854]">MAKE IT YOURS.</span>
+              <span className="text-[#D4B990]">MAKE IT YOURS.</span>
             </h1>
 
             <p className="text-sm sm:text-lg text-[#F4EFE6] max-w-lg leading-relaxed">
@@ -127,7 +127,7 @@ export function HomePage() {
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
               <Link
                 to="/shop"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#E85D3F]/30 hover:bg-[#D44C30] hover:scale-[1.02] transition-all"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-lg shadow-[#9E7E52]/30 hover:bg-[#856840] hover:scale-[1.02] transition-all"
               >
                 SHOP NOW
                 <ArrowRight className="w-4 h-4" />
@@ -135,9 +135,9 @@ export function HomePage() {
 
               <Link
                 to="/customize"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white text-[#1C1917] text-xs font-bold uppercase tracking-[0.18em] shadow-md hover:bg-[#FAF5EB] hover:scale-[1.02] transition-all"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white text-[#141414] text-xs font-bold uppercase tracking-[0.18em] shadow-md hover:bg-[#F3ECE1] hover:scale-[1.02] transition-all"
               >
-                <Sparkles className="w-4 h-4 text-[#E85D3F]" />
+                <Sparkles className="w-4 h-4 text-[#8C6B3F]" />
                 CUSTOMIZE YOUR T-SHIRT
               </Link>
             </div>
@@ -146,9 +146,9 @@ export function HomePage() {
       </section>
 
       {/* 2. CIRCULAR THEME COLLECTIONS (Matching Reference Theme + 2-Column Mobile) */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-14 border-b border-[#EAE2D6]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-14 border-b border-[#E4D9C8]">
         <ScrollReveal className="text-center max-w-xl mx-auto mb-10">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E85D3F]">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B3F]">
             Curated Capsules
           </p>
           <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight uppercase mt-1">
@@ -186,7 +186,7 @@ export function HomePage() {
               title: 'PLAIN & MINIMAL',
               image: '/images/hanging-plain-duo.jpg',
               to: '/shop/plain-t-shirts',
-              bg: '#F6F1E7',
+              bg: '#F3ECE1',
             },
           ].map((col, idx) => (
             <ScrollReveal key={col.title} delay={idx * 0.05} className="w-full flex flex-col items-center">
@@ -196,7 +196,7 @@ export function HomePage() {
               >
                 <div
                   style={{ backgroundColor: col.bg }}
-                  className="w-36 h-36 sm:w-44 sm:h-44 lg:w-48 lg:h-48 rounded-full overflow-hidden border-4 border-white shadow-[0_12px_30px_-10px_rgba(28,25,23,0.16)] group-hover:border-[#E85D3F] group-hover:scale-[1.04] transition-all duration-300"
+                  className="w-36 h-36 sm:w-44 sm:h-44 lg:w-48 lg:h-48 rounded-full overflow-hidden border-4 border-white shadow-[0_12px_30px_-10px_rgba(28,25,23,0.16)] group-hover:border-[#A68555] group-hover:scale-[1.04] transition-all duration-300"
                 >
                   <img
                     src={col.image}
@@ -205,7 +205,7 @@ export function HomePage() {
                     className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-500"
                   />
                 </div>
-                <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#1C1917] group-hover:text-[#E85D3F] transition-colors">
+                <span className="font-display text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[#141414] group-hover:text-[#8C6B3F] transition-colors">
                   {col.title}
                 </span>
               </Link>
@@ -216,7 +216,7 @@ export function HomePage() {
         <div className="mt-9 flex justify-center">
           <Link
             to="/shop"
-            className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.16em] shadow-md shadow-[#E85D3F]/25 hover:bg-[#D44C30] transition-colors"
+            className="inline-flex items-center gap-2 px-8 py-3 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.16em] shadow-md shadow-[#9E7E52]/25 hover:bg-[#856840] transition-colors"
           >
             View all
           </Link>
@@ -228,7 +228,7 @@ export function HomePage() {
             <Link
               key={cat.id}
               to={`/shop/${cat.slug}`}
-              className="px-4 py-2 rounded-full bg-[#FAF6EE] border border-[#E5DDD0] text-xs font-semibold text-[#1C1917] hover:bg-[#1C1917] hover:text-white transition-colors"
+              className="px-4 py-2 rounded-full bg-[#F3ECE1] border border-[#E5DDD0] text-xs font-semibold text-[#141414] hover:bg-[#141414] hover:text-white transition-colors"
             >
               {cat.name}
             </Link>
@@ -248,7 +248,7 @@ export function HomePage() {
         emptyAction={
           <Link
             to="/shop"
-            className="rounded-full bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#E85D3F] transition-colors"
+            className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white hover:bg-[#9E7E52] transition-colors"
           >
             Browse All Collections
           </Link>
@@ -259,18 +259,18 @@ export function HomePage() {
         eyebrow="DUO FASHIONS · LIVE STUDIO RACK"
         heading="Brush along the rail, slide a hanger, click to shop."
         caption="Live published T-shirts hung newest first — hover or tap any piece to inspect pricing, colours & prints."
-        className="border-b border-[#EAE2D6] bg-[#FFFDF8]"
+        className="border-b border-[#E4D9C8] bg-[#FBF8F3]"
         action={
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               to="/shop"
-              className="rounded-full bg-[#1C1917] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#E85D3F]"
+              className="rounded-full bg-[#141414] px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-white shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-[#9E7E52]"
             >
               Shop Full Edit ({products.length})
             </Link>
             <Link
               to="/customize"
-              className="rounded-full border border-[#DFD6C7] bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#1C1917] shadow-xs transition-colors hover:border-[#E85D3F] hover:text-[#E85D3F]"
+              className="rounded-full border border-[#DFD6C7] bg-white px-6 py-2.5 text-xs font-bold uppercase tracking-[0.16em] text-[#141414] shadow-xs transition-colors hover:border-[#A68555] hover:text-[#8C6B3F]"
             >
               Open 3D Customizer
             </Link>
@@ -285,7 +285,7 @@ export function HomePage() {
                   close();
                   navigate(`/product/${item.slug}`);
                 }}
-                className="rounded-full bg-[#1C1917] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#E85D3F] transition-colors cursor-pointer"
+                className="rounded-full bg-[#141414] px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-[#9E7E52] transition-colors cursor-pointer"
               >
                 View Product &amp; Select Size
               </button>
@@ -296,7 +296,7 @@ export function HomePage() {
                 close();
                 navigate('/customize');
               }}
-              className="rounded-full border border-[#DFD6C7] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#1C1917] hover:border-[#E85D3F] hover:text-[#E85D3F] transition-colors cursor-pointer"
+              className="rounded-full border border-[#DFD6C7] bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] text-[#141414] hover:border-[#A68555] hover:text-[#8C6B3F] transition-colors cursor-pointer"
             >
               Customize in 3D
             </button>
@@ -305,7 +305,7 @@ export function HomePage() {
       />
 
       {/* 3. BEST SELLING T-SHIRTS */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#EAE2D6]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#E4D9C8]">
         <ScrollReveal className="flex items-end justify-between mb-8">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6D46]">
@@ -317,7 +317,7 @@ export function HomePage() {
           </div>
           <Link
             to="/shop"
-            className="px-5 py-2.5 rounded-full border border-[#1C1917] text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#1C1917] hover:text-white transition-colors"
+            className="px-5 py-2.5 rounded-full border border-[#141414] text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#141414] hover:text-white transition-colors"
           >
             Shop All
           </Link>
@@ -336,15 +336,15 @@ export function HomePage() {
       </section>
 
       {/* 4. CUSTOMIZE YOUR T-SHIRT INVITATION BANNER (Photographic, Links to Dedicated /customize 3D Studio) */}
-      <section className="bg-[#FAF5EC] border-b border-[#EAE2D6]">
+      <section className="bg-[#F3ECE1] border-b border-[#E4D9C8]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <ScrollReveal className="lg:col-span-6 space-y-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F7E3DC] text-[#C2410C] px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F2E8D8] text-[#7A5C34] px-4 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em]">
               <Wand2 className="w-3.5 h-3.5" /> Interactive 3D Print Studio
             </span>
             <h2 className="font-display text-3xl sm:text-5xl font-bold tracking-tight uppercase leading-[1.04]">
               Have Your Own Artwork?{' '}
-              <span className="text-[#E85D3F]">Design It In 3D.</span>
+              <span className="text-[#8C6B3F]">Design It In 3D.</span>
             </h2>
             <p className="text-sm sm:text-base text-[#575049] leading-relaxed max-w-lg">
               Upload any photo or custom graphic for the front and back of your T-shirt. Our studio
@@ -354,7 +354,7 @@ export function HomePage() {
             <div className="pt-2">
               <Link
                 to="/customize"
-                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-md shadow-[#E85D3F]/20 hover:bg-[#D44C30] transition-colors"
+                className="inline-flex items-center gap-2.5 px-8 py-4 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] shadow-md shadow-[#9E7E52]/20 hover:bg-[#856840] transition-colors"
               >
                 <Sparkles className="w-4 h-4" />
                 CUSTOMIZE YOUR T-SHIRT
@@ -365,7 +365,7 @@ export function HomePage() {
           <div className="lg:col-span-6 grid grid-cols-2 gap-4">
             <Link
               to="/customize"
-              className="group rounded-[22px] overflow-hidden border border-[#EAE2D6] bg-white aspect-[3/4] shadow-xs"
+              className="group rounded-[22px] overflow-hidden border border-[#E4D9C8] bg-white aspect-[3/4] shadow-xs"
             >
               <img
                 src="/images/hanging-cream-typo.jpg"
@@ -375,7 +375,7 @@ export function HomePage() {
             </Link>
             <Link
               to="/customize"
-              className="group rounded-[22px] overflow-hidden border border-[#EAE2D6] bg-white aspect-[3/4] shadow-xs mt-6"
+              className="group rounded-[22px] overflow-hidden border border-[#E4D9C8] bg-white aspect-[3/4] shadow-xs mt-6"
             >
               <img
                 src="/images/hanging-cream-fighter.jpg"
@@ -388,10 +388,10 @@ export function HomePage() {
       </section>
 
       {/* 5. NEW ARRIVALS */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#EAE2D6]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#E4D9C8]">
         <ScrollReveal className="flex items-end justify-between mb-8">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E85D3F]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B3F]">
               Fresh Drops
             </p>
             <h2 className="font-display text-2xl sm:text-4xl font-bold uppercase tracking-tight mt-1">
@@ -400,7 +400,7 @@ export function HomePage() {
           </div>
           <Link
             to="/shop"
-            className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#E85D3F]"
+            className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#8C6B3F]"
           >
             View New In →
           </Link>
@@ -419,7 +419,7 @@ export function HomePage() {
       </section>
 
       {/* 6. OVERSIZED COLLECTION & GRAPHIC PRINTED COLLECTION */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#EAE2D6] space-y-16">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#E4D9C8] space-y-16">
         <div>
           <ScrollReveal className="flex items-end justify-between mb-8">
             <div>
@@ -432,7 +432,7 @@ export function HomePage() {
             </div>
             <Link
               to="/shop/oversized-t-shirts"
-              className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#E85D3F]"
+              className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#8C6B3F]"
             >
               Shop Oversized →
             </Link>
@@ -452,7 +452,7 @@ export function HomePage() {
         <div>
           <ScrollReveal className="flex items-end justify-between mb-8">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#E85D3F]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6B3F]">
                 Anime · Sports · Typography
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight mt-1">
@@ -461,7 +461,7 @@ export function HomePage() {
             </div>
             <Link
               to="/shop/graphic-t-shirts"
-              className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#E85D3F]"
+              className="text-xs font-bold uppercase tracking-[0.14em] hover:text-[#8C6B3F]"
             >
               Shop Graphic Tees →
             </Link>
@@ -480,7 +480,7 @@ export function HomePage() {
       </section>
 
       {/* 7. BULK & CORPORATE T-SHIRT ORDERS */}
-      <section id="bulk-orders" className="bg-[#F6F0E6] border-b border-[#EAE2D6]">
+      <section id="bulk-orders" className="bg-[#EFE7DA] border-b border-[#E4D9C8]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
           <ScrollReveal className="lg:col-span-6 space-y-4">
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6D46]">
@@ -497,13 +497,13 @@ export function HomePage() {
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 to="/shop/college-t-shirts"
-                className="px-6 py-3 rounded-full bg-white border border-[#DFD6C7] text-xs font-semibold uppercase tracking-[0.14em] hover:border-[#1C1917]"
+                className="px-6 py-3 rounded-full bg-white border border-[#DFD6C7] text-xs font-semibold uppercase tracking-[0.14em] hover:border-[#141414]"
               >
                 College Editions
               </Link>
               <Link
                 to="/shop/corporate-t-shirts"
-                className="px-6 py-3 rounded-full bg-[#1C1917] text-white text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#E85D3F] transition-colors"
+                className="px-6 py-3 rounded-full bg-[#141414] text-white text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#9E7E52] transition-colors"
               >
                 Corporate Uniforms
               </Link>
@@ -512,7 +512,7 @@ export function HomePage() {
 
           <ScrollReveal
             delay={0.08}
-            className="lg:col-span-6 bg-white rounded-[24px] border border-[#EAE2D6] p-6 sm:p-8 shadow-xs"
+            className="lg:col-span-6 bg-white rounded-[24px] border border-[#E4D9C8] p-6 sm:p-8 shadow-xs"
           >
             {bulkSubmitted ? (
               <div className="py-10 text-center space-y-3">
@@ -534,13 +534,13 @@ export function HomePage() {
                   <input
                     required
                     placeholder="Organization / College Name"
-                    className="rounded-2xl border border-[#DFD6C7] bg-[#FFFDF8] px-4 py-3 text-xs focus:outline-none focus:border-[#E85D3F]"
+                    className="rounded-2xl border border-[#DFD6C7] bg-[#FBF8F3] px-4 py-3 text-xs focus:outline-none focus:border-[#A68555]"
                   />
                   <input
                     required
                     type="tel"
                     placeholder="Contact Phone"
-                    className="rounded-2xl border border-[#DFD6C7] bg-[#FFFDF8] px-4 py-3 text-xs focus:outline-none focus:border-[#E85D3F]"
+                    className="rounded-2xl border border-[#DFD6C7] bg-[#FBF8F3] px-4 py-3 text-xs focus:outline-none focus:border-[#A68555]"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -549,9 +549,9 @@ export function HomePage() {
                     type="number"
                     min={15}
                     placeholder="Estimated Quantity (e.g. 100)"
-                    className="rounded-2xl border border-[#DFD6C7] bg-[#FFFDF8] px-4 py-3 text-xs focus:outline-none focus:border-[#E85D3F]"
+                    className="rounded-2xl border border-[#DFD6C7] bg-[#FBF8F3] px-4 py-3 text-xs focus:outline-none focus:border-[#A68555]"
                   />
-                  <select className="rounded-2xl border border-[#DFD6C7] bg-[#FFFDF8] px-4 py-3 text-xs focus:outline-none focus:border-[#E85D3F]">
+                  <select className="rounded-2xl border border-[#DFD6C7] bg-[#FBF8F3] px-4 py-3 text-xs focus:outline-none focus:border-[#A68555]">
                     <option>Oversized 250 GSM</option>
                     <option>Regular Fit 200 GSM</option>
                     <option>Mixed Batch</option>
@@ -559,7 +559,7 @@ export function HomePage() {
                 </div>
                 <button
                   type="submit"
-                  className="w-full py-3.5 rounded-full bg-[#E85D3F] text-white text-xs font-bold uppercase tracking-[0.18em] hover:bg-[#D44C30] transition-colors cursor-pointer"
+                  className="w-full py-3.5 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.18em] hover:bg-[#856840] transition-colors cursor-pointer"
                 >
                   Submit Bulk Inquiry
                 </button>
@@ -570,7 +570,7 @@ export function HomePage() {
       </section>
 
       {/* 8. CUSTOMER REVIEWS */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#EAE2D6]">
+      <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16 border-b border-[#E4D9C8]">
         <ScrollReveal className="mb-8">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8C6D46]">
             Verified Buyers
@@ -604,9 +604,9 @@ export function HomePage() {
             <ScrollReveal
               key={rev.author}
               delay={idx * 0.06}
-              className="rounded-[22px] border border-[#EAE2D6] p-7 space-y-4 bg-white shadow-xs"
+              className="rounded-[22px] border border-[#E4D9C8] p-7 space-y-4 bg-white shadow-xs"
             >
-              <div className="flex items-center gap-1 text-[#E85D3F]">
+              <div className="flex items-center gap-1 text-[#8C6B3F]">
                 {Array.from({ length: 5 }).map((_, s) => (
                   <Star key={s} className="w-3.5 h-3.5 fill-current" />
                 ))}
@@ -625,7 +625,7 @@ export function HomePage() {
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16">
         <ScrollReveal className="flex items-end justify-between mb-8">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#E85D3F]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B3F]">
               <Instagram className="w-3.5 h-3.5" /> @DUOFASHIONS.STUDIO
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight mt-1">
@@ -634,7 +634,7 @@ export function HomePage() {
           </div>
           <Link
             to="/shop"
-            className="px-5 py-2.5 rounded-full bg-[#1C1917] text-white text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#E85D3F] transition-colors"
+            className="px-5 py-2.5 rounded-full bg-[#141414] text-white text-xs font-semibold uppercase tracking-[0.14em] hover:bg-[#9E7E52] transition-colors"
           >
             Shop The Feed
           </Link>
@@ -650,7 +650,7 @@ export function HomePage() {
             <Link
               key={i}
               to="/shop"
-              className="group aspect-[3/4] rounded-[22px] overflow-hidden border border-[#EAE2D6] bg-[#F6F1E7]"
+              className="group aspect-[3/4] rounded-[22px] overflow-hidden border border-[#E4D9C8] bg-[#F3ECE1]"
             >
               <img
                 src={src}
