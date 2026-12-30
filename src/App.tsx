@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
@@ -11,6 +11,13 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import {
+  ContactPage,
+  PrivacyPolicyPage,
+  RefundReturnPolicyPage,
+  ShippingPolicyPage,
+  TermsPage,
+} from './pages/PolicyPages';
 
 const ProductDetailPage = lazy(() =>
   import('./pages/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
@@ -36,6 +43,10 @@ function AppShell() {
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith('/admin');
 
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [location.pathname]);
+
   return (
     <div className="min-h-screen flex flex-col bg-[#FBF8F3] text-[#141414]">
       {!isAdminRoute && <Navbar />}
@@ -54,6 +65,15 @@ function AppShell() {
               path="/order-confirmation/:orderNumber"
               element={<OrderConfirmationPage />}
             />
+            <Route path="/terms-and-conditions" element={<TermsPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/refund-policy" element={<RefundReturnPolicyPage />} />
+            <Route path="/return-policy" element={<RefundReturnPolicyPage />} />
+            <Route path="/cancellations" element={<RefundReturnPolicyPage />} />
+            <Route path="/shipping-policy" element={<ShippingPolicyPage />} />
+            <Route path="/contact" element={<ContactPage />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
           </Routes>

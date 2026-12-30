@@ -91,9 +91,34 @@ export function Footer() {
 
         <div className="md:col-span-2 space-y-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#D2BA96]">
-            Operations
+            Policies & Support
           </p>
           <ul className="space-y-2.5 text-sm text-[#D6CFC5]">
+            <li>
+              <Link to="/terms-and-conditions" className="hover:text-white transition-colors">
+                Terms & Conditions
+              </Link>
+            </li>
+            <li>
+              <Link to="/privacy-policy" className="hover:text-white transition-colors">
+                Privacy Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/refund-policy" className="hover:text-white transition-colors">
+                Refund & Return Policy
+              </Link>
+            </li>
+            <li>
+              <Link to="/shipping-policy" className="hover:text-white transition-colors">
+                Shipping & Delivery
+              </Link>
+            </li>
+            <li>
+              <Link to="/contact" className="hover:text-white transition-colors">
+                Contact Us
+              </Link>
+            </li>
             <li>
               <Link to="/checkout" className="hover:text-white transition-colors">
                 Guest Checkout
@@ -111,7 +136,24 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] uppercase tracking-[0.16em] text-slate-400">
           <p>© {new Date().getFullYear()} DUO FASHIONS. ALL RIGHTS RESERVED.</p>
-          <p>NO CUSTOMER LOGIN REQUIRED · RAZORPAY SECURED GUEST CHECKOUT</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link to="/terms-and-conditions" className="hover:text-white transition-colors">
+              Terms
+            </Link>
+            <Link to="/privacy-policy" className="hover:text-white transition-colors">
+              Privacy
+            </Link>
+            <Link to="/refund-policy" className="hover:text-white transition-colors">
+              Refunds & Returns
+            </Link>
+            <Link to="/shipping-policy" className="hover:text-white transition-colors">
+              Shipping
+            </Link>
+            <Link to="/contact" className="hover:text-white transition-colors">
+              Contact
+            </Link>
+          </div>
+          <p>PRICES IN INR (₹) · RAZORPAY SECURED CHECKOUT</p>
         </div>
       </div>
     </footer>

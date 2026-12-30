@@ -35,6 +35,7 @@ export function CheckoutPage() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Stable idempotency key per checkout session to prevent duplicate order creation
@@ -71,6 +72,12 @@ export function CheckoutPage() {
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!acceptedPolicies) {
+      setErrorMsg(
+        'Please accept our Terms & Conditions, Privacy Policy, and Refund & Return Policy before paying.'
+      );
+      return;
+    }
     setSubmitting(true);
 
     try {
@@ -302,6 +309,51 @@ export function CheckoutPage() {
                 />
               </label>
             </div>
+
+            <label className="flex items-start gap-2.5 rounded-2xl border border-[#E4D9C8] bg-[#FBF8F3] p-3.5 text-xs text-[#5C564E] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedPolicies}
+                onChange={(e) => setAcceptedPolicies(e.target.checked)}
+                data-testid="accept-policies-checkbox"
+                className="mt-0.5 accent-[#9E7E52]"
+              />
+              <span className="leading-relaxed">
+                I accept the{' '}
+                <Link
+                  to="/terms-and-conditions"
+                  target="_blank"
+                  className="underline font-semibold text-[#141414] hover:text-[#8C6B3F]"
+                >
+                  Terms & Conditions
+                </Link>
+                ,{' '}
+                <Link
+                  to="/privacy-policy"
+                  target="_blank"
+                  className="underline font-semibold text-[#141414] hover:text-[#8C6B3F]"
+                >
+                  Privacy Policy
+                </Link>
+                ,{' '}
+                <Link
+                  to="/refund-policy"
+                  target="_blank"
+                  className="underline font-semibold text-[#141414] hover:text-[#8C6B3F]"
+                >
+                  Refund & Return Policy
+                </Link>
+                , and{' '}
+                <Link
+                  to="/shipping-policy"
+                  target="_blank"
+                  className="underline font-semibold text-[#141414] hover:text-[#8C6B3F]"
+                >
+                  Shipping Policy
+                </Link>
+                .
+              </span>
+            </label>
 
             <button
               type="submit"
