@@ -224,6 +224,16 @@ create table if not exists public.site_settings (
 );
 
 -- ==========================================
+-- SCHEMA & TABLE GRANTS FOR POSTGREST ROLES
+-- ==========================================
+grant usage on schema public to anon, authenticated, service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant all privileges on all routines in schema public to service_role;
+grant select on public.categories, public.products, public.product_images, public.product_variants, public.shipping_rules, public.site_settings to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- ==========================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ==========================================
 alter table public.admin_users enable row level security;

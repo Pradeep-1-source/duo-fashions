@@ -5,10 +5,13 @@ import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
 
 export const ADMIN_SESSION_KEY = 'df_admin_session_v1';
 
+export const DEFAULT_ADMIN_EMAIL = 'admin@duofashions.com';
+export const DEFAULT_ADMIN_PASS = 'duofashion@112';
+
 export function AdminLoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState(DEFAULT_ADMIN_EMAIL);
+  const [password, setPassword] = useState(DEFAULT_ADMIN_PASS);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
