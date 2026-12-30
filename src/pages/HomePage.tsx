@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowRight, Sparkles, Check, Instagram, Star, Wand2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Check, Instagram, Star, Wand2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { QuickViewModal } from '../components/product/QuickViewModal';
@@ -9,11 +9,69 @@ import { ScrollReveal } from '../components/motion/MotionPrimitives';
 import ClothingRailHero, { type GarmentKind, type RailGarment } from '@/components/ui/product-rail-gallery';
 import { Product } from '../types';
 
+interface HeroSlide {
+  id: string;
+  image: string;
+  alt: string;
+  hasBakedCopy?: boolean;
+  eyebrow?: string;
+  titleLine1?: string;
+  titleAccent?: string;
+  subtitle?: string;
+  primaryCta?: { label: string; to: string };
+  secondaryCta?: { label: string; to: string };
+}
+
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    id: 'season-01',
+    image: '/images/hero-banner-v2.jpg',
+    alt: 'DUO FASHIONS Season 01 — Wear Your Style. Make It Yours. Models in Oversized Printed Tees',
+    hasBakedCopy: true,
+    primaryCta: { label: 'Shop Now', to: '/shop' },
+    secondaryCta: { label: 'Customize Your T-Shirt', to: '/customize' },
+  },
+  {
+    id: 'atelier-3d',
+    image: '/images/hero-slide-2.jpg',
+    alt: 'DUO FASHIONS 3D Custom Print Studio — Oversized Back-Print & Graphic Tees in Golden Light',
+    eyebrow: 'DUO FASHIONS · 3D CUSTOM STUDIO',
+    titleLine1: 'UPLOAD YOUR ART.',
+    titleAccent: 'PRINT IN 3D.',
+    subtitle:
+      'Preview front and back graphics live on a genuine 3D T-shirt with automatic background removal.',
+    primaryCta: { label: 'Customize Your T-Shirt', to: '/customize' },
+    secondaryCta: { label: 'Shop Graphic Prints', to: '/shop/graphic-t-shirts' },
+  },
+  {
+    id: 'heavyweight-drop',
+    image: '/images/hero-slide-3.jpg',
+    alt: 'DUO FASHIONS Heavyweight Acid-Wash & Studio Rack Collection',
+    eyebrow: 'DUO FASHIONS · 250 GSM ARCHIVE',
+    titleLine1: 'HEAVYWEIGHT CUTS.',
+    titleAccent: 'CRAFTED TO LAST.',
+    subtitle:
+      'Enzyme acid-wash & brushed combed cotton engineered for architectural drape and custom prints.',
+    primaryCta: { label: 'Shop Oversized', to: '/shop/oversized-t-shirts' },
+    secondaryCta: { label: 'Browse All Drops', to: '/shop' },
+  },
+];
+
 export function HomePage() {
   const { products, categories, loading, catalogError, refreshCatalog } = useStore();
   const navigate = useNavigate();
   const [bulkSubmitted, setBulkSubmitted] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [heroIndex]);
+
+  const activeHero = HERO_SLIDES[heroIndex];
 
   const bestSellers = products.filter((p) => p.is_featured).slice(0, 4);
   const newArrivals = products.filter((p) => p.is_new_arrival).slice(0, 4);
@@ -94,49 +152,162 @@ export function HomePage() {
         onClose={() => setQuickViewProduct(null)}
       />
 
-      {/* 1. HERO SHOWCASE: EDITORIAL BANNER + LIVE PRODUCT RAIL */}
+      {/* 1. HERO SHOWCASE: 3-SLIDE EDITORIAL CAROUSEL (3s AUTO-ROTATION) + LIVE PRODUCT RAIL */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 pt-5 pb-10 space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        <div
           className="relative rounded-[26px] overflow-hidden bg-[#141414] border border-[#E4D9C8] shadow-[0_18px_46px_-20px_rgba(20,20,20,0.3)]"
+          data-testid="hero-carousel"
         >
           <h1 className="sr-only">WEAR YOUR STYLE. MAKE IT YOURS.</h1>
-          <img
-            src="/images/hero-banner-v2.jpg"
-            alt="DUO FASHIONS Season 01 — Wear Your Style. Make It Yours. Models in Oversized Printed Tees"
-            className="w-full h-auto block select-none"
-          />
 
-          {/* Interactive Clickable Hotspots Aligned Over Banner CTAs */}
-          <Link
-            to="/shop"
-            aria-label="Shop Now"
-            className="hidden sm:block absolute left-[7.2%] top-[72.4%] w-[13.6%] h-[7.8%] rounded-full hover:bg-white/10 hover:ring-2 hover:ring-[#D4B990]/80 focus-visible:ring-2 focus-visible:ring-[#D4B990] transition-all cursor-pointer"
-          />
-          <Link
-            to="/customize"
-            aria-label="Customize Your T-Shirt"
-            className="hidden sm:block absolute left-[22%] top-[72.4%] w-[22.2%] h-[7.8%] rounded-full hover:bg-black/5 hover:ring-2 hover:ring-[#141414]/60 focus-visible:ring-2 focus-visible:ring-[#141414] transition-all cursor-pointer"
-          />
+          <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#141414]">
+            <AnimatePresence initial={false} mode="sync">
+              <motion.div
+                key={activeHero.id}
+                initial={{ opacity: 0, scale: 1.025 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute inset-0 w-full h-full"
+              >
+                <img
+                  src={activeHero.image}
+                  alt={activeHero.alt}
+                  className="w-full h-full object-cover block select-none"
+                />
 
-          {/* Mobile Thumb-Friendly Action Strip */}
-          <div className="sm:hidden grid grid-cols-2 gap-2.5 p-3.5 bg-[#141414]">
-            <Link
-              to="/shop"
-              className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-[#9E7E52] text-white text-[11px] font-bold uppercase tracking-[0.14em]"
-            >
-              SHOP NOW <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <Link
-              to="/customize"
-              className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-white text-[#141414] text-[11px] font-bold uppercase tracking-[0.12em]"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#8C6B3F]" /> 3D STUDIO
-            </Link>
+                {activeHero.hasBakedCopy ? (
+                  <>
+                    {/* Interactive Clickable Hotspots Aligned Over Slide 1 Banner CTAs */}
+                    <Link
+                      to="/shop"
+                      aria-label="Shop Now"
+                      className="hidden sm:block absolute left-[7.2%] top-[72.4%] w-[13.6%] h-[7.8%] rounded-full hover:bg-white/10 hover:ring-2 hover:ring-[#D4B990]/80 focus-visible:ring-2 focus-visible:ring-[#D4B990] transition-all cursor-pointer"
+                    />
+                    <Link
+                      to="/customize"
+                      aria-label="Customize Your T-Shirt"
+                      className="hidden sm:block absolute left-[22%] top-[72.4%] w-[22.2%] h-[7.8%] rounded-full hover:bg-black/5 hover:ring-2 hover:ring-[#141414]/60 focus-visible:ring-2 focus-visible:ring-[#141414] transition-all cursor-pointer"
+                    />
+                  </>
+                ) : (
+                  <>
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/82 via-[#141414]/38 to-transparent pointer-events-none" />
+                    <div className="hidden sm:flex flex-col justify-center absolute inset-y-0 left-[6.8%] max-w-[44%] space-y-4">
+                      <span className="inline-flex w-fit items-center px-3.5 py-1 rounded-full border border-[#D4B990]/50 bg-[#141414]/45 backdrop-blur-sm text-[10px] lg:text-[11px] font-bold uppercase tracking-[0.2em] text-[#F4EFE4]">
+                        {activeHero.eyebrow}
+                      </span>
+                      <p className="font-display text-3xl md:text-4xl lg:text-5xl xl:text-[54px] font-bold uppercase leading-[1.03] tracking-tight text-white drop-shadow-sm">
+                        {activeHero.titleLine1}
+                        <span className="block text-[#DFC18D]">{activeHero.titleAccent}</span>
+                      </p>
+                      <p className="text-xs md:text-sm lg:text-base text-[#EFE8DC] max-w-md leading-relaxed">
+                        {activeHero.subtitle}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        {activeHero.primaryCta && (
+                          <Link
+                            to={activeHero.primaryCta.to}
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#B59464] hover:bg-[#C8AE86] text-[#141414] text-xs font-bold uppercase tracking-[0.14em] shadow-md transition-colors"
+                          >
+                            {activeHero.primaryCta.label} <ArrowRight className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+                        {activeHero.secondaryCta && (
+                          <Link
+                            to={activeHero.secondaryCta.to}
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white hover:bg-[#F5EFE4] text-[#141414] text-xs font-bold uppercase tracking-[0.14em] shadow-md transition-colors"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-[#8C6B3F]" />{' '}
+                            {activeHero.secondaryCta.label}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Desktop Slide Controls & 3-Second Progress Indicators */}
+            <div className="hidden sm:flex items-center gap-2.5 absolute bottom-5 right-6 z-10 rounded-full bg-[#141414]/65 backdrop-blur-md border border-white/15 px-3 py-1.5">
+              <button
+                type="button"
+                aria-label="Previous hero banner"
+                onClick={() =>
+                  setHeroIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+                }
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                {HERO_SLIDES.map((s, idx) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-label={`Hero slide ${idx + 1}`}
+                    onClick={() => setHeroIndex(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      idx === heroIndex
+                        ? 'w-7 bg-[#D4B990]'
+                        : 'w-2 bg-white/40 hover:bg-white/70'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                aria-label="Next hero banner"
+                onClick={() => setHeroIndex((prev) => (prev + 1) % HERO_SLIDES.length)}
+                className="w-7 h-7 rounded-full flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </motion.div>
+
+          {/* Mobile Thumb-Friendly Action Strip + Slide Dots */}
+          <div className="sm:hidden p-3.5 bg-[#141414] space-y-2.5">
+            {!activeHero.hasBakedCopy && (
+              <div className="text-center px-1">
+                <p className="font-display text-base font-bold uppercase tracking-tight text-white">
+                  {activeHero.titleLine1}{' '}
+                  <span className="text-[#DFC18D]">{activeHero.titleAccent}</span>
+                </p>
+              </div>
+            )}
+            <div className="flex items-center justify-center gap-1.5">
+              {HERO_SLIDES.map((s, idx) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-label={`Mobile hero slide ${idx + 1}`}
+                  onClick={() => setHeroIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === heroIndex ? 'w-6 bg-[#D4B990]' : 'w-2 bg-white/30'
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Link
+                to="/shop"
+                className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-[#9E7E52] text-white text-[11px] font-bold uppercase tracking-[0.14em]"
+              >
+                SHOP NOW <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                to="/customize"
+                className="inline-flex items-center justify-center gap-1.5 py-3 rounded-full bg-white text-[#141414] text-[11px] font-bold uppercase tracking-[0.12em]"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#8C6B3F]" /> 3D STUDIO
+              </Link>
+            </div>
+          </div>
+        </div>
 
         {/* Interactive Live Studio Rack Integrated Right in Hero Showcase */}
         <div className="rounded-[26px] overflow-hidden border border-[#E4D9C8] bg-[#FAF6EE]/80 shadow-[0_14px_38px_-16px_rgba(20,20,20,0.08)]">
