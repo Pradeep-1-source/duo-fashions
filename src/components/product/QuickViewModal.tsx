@@ -105,14 +105,24 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
               <h2 className="font-display text-2xl font-bold text-[#141414] leading-tight">
                 {product.name}
               </h2>
-              <div className="flex items-baseline gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="font-display text-xl font-bold text-[#141414]">
                   ₹{product.price.toLocaleString('en-IN')}
                 </span>
-                {product.compare_at_price && (
-                  <span className="text-xs text-[#9A9185] line-through">
-                    ₹{product.compare_at_price.toLocaleString('en-IN')}
-                  </span>
+                {product.compare_at_price && product.compare_at_price > product.price && (
+                  <>
+                    <span className="text-xs text-[#9A9185] line-through">
+                      ₹{product.compare_at_price.toLocaleString('en-IN')}
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#141414] border border-[#C8AE86]/40 text-[#DFC18D] text-[10px] font-bold uppercase tracking-[0.12em]">
+                      {Math.round(
+                        ((product.compare_at_price - product.price) /
+                          product.compare_at_price) *
+                          100
+                      )}
+                      % OFF
+                    </span>
+                  </>
                 )}
               </div>
               <p className="text-xs text-[#575049] leading-relaxed">{product.description}</p>

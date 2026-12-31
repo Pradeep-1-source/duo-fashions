@@ -123,7 +123,7 @@ export function HomePage() {
         compareAtPriceText: hasDiscount
           ? `₹${p.compare_at_price!.toLocaleString('en-IN')}`
           : undefined,
-        discountBadge: discountPct > 0 ? `-${discountPct}%` : undefined,
+        discountBadge: discountPct > 0 ? `${discountPct}% OFF` : undefined,
         colors: p.available_colors,
         inStock: p.stock_quantity > 0,
         availabilityText:

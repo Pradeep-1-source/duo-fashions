@@ -8,6 +8,7 @@ import { CartDrawer } from './components/cart/CartDrawer';
 import { WhatsAppButton } from './components/layout/WhatsAppButton';
 import { SeasonalOfferPopup } from './components/common/SeasonalOfferPopup';
 import { RecentPurchaseToast } from './components/common/RecentPurchaseToast';
+import { BrandSplashLoader } from './components/common/BrandSplashLoader';
 import { HomePage } from './pages/HomePage';
 import { ShopPage } from './pages/ShopPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -53,6 +54,7 @@ function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FBF8F3] text-[#141414]">
+      {!isAdminRoute && <BrandSplashLoader />}
       {!isAdminRoute && <Navbar />}
       {!isAdminRoute && <CartDrawer />}
 

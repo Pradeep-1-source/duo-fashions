@@ -224,14 +224,27 @@ export function ProductDetailPage() {
               <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight uppercase pt-1">
                 {product.name}
               </h1>
-              <div className="flex items-baseline gap-3 pt-1">
-                <span className="font-display text-2xl font-bold text-[#141414]">
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <span className="font-display text-2xl sm:text-3xl font-bold text-[#141414]">
                   ₹{activeUnitPrice.toLocaleString('en-IN')}
                 </span>
                 {product.compare_at_price && product.compare_at_price > activeUnitPrice && (
-                  <span className="text-sm text-[#9A9185] line-through">
-                    ₹{product.compare_at_price.toLocaleString('en-IN')}
-                  </span>
+                  <>
+                    <span className="text-sm sm:text-base text-[#9A9185] line-through">
+                      ₹{product.compare_at_price.toLocaleString('en-IN')}
+                    </span>
+                    <span
+                      data-testid="pdp-discount-badge"
+                      className="inline-flex items-center px-3 py-1 rounded-full bg-[#141414] border border-[#C8AE86]/45 text-[#DFC18D] text-[10px] font-bold uppercase tracking-[0.14em]"
+                    >
+                      {Math.round(
+                        ((product.compare_at_price - activeUnitPrice) /
+                          product.compare_at_price) *
+                          100
+                      )}
+                      % OFF
+                    </span>
+                  </>
                 )}
                 <span className="text-[11px] uppercase tracking-[0.12em] text-[#6E675F]">
                   Inclusive of taxes

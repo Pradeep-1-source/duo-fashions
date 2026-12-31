@@ -90,8 +90,11 @@ export function ProductCard({
           </span>
 
           {discountPct && (
-            <span className="bg-[#141414] text-[#D4BE9E] px-2 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.08em] shadow-xs">
-              -{discountPct}%
+            <span
+              data-testid="product-discount-badge"
+              className="bg-[#141414]/92 backdrop-blur-sm border border-[#DFC18D]/40 text-[#DFC18D] px-2.5 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.12em] shadow-sm"
+            >
+              {discountPct}% OFF
             </span>
           )}
         </div>
@@ -119,11 +122,11 @@ export function ProductCard({
             <p className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6D46] truncate">
               {product.print_style || product.category_name}
             </p>
-            <div className="flex items-baseline gap-1">
+            <div className="flex flex-wrap items-baseline justify-end gap-1.5">
               <span className="font-display text-sm sm:text-base font-bold text-[#1C1917]">
                 ₹{product.price.toLocaleString('en-IN')}
               </span>
-              {product.compare_at_price && (
+              {product.compare_at_price && product.compare_at_price > product.price && (
                 <span className="text-[10px] sm:text-[11px] text-[#9A9185] line-through">
                   ₹{product.compare_at_price.toLocaleString('en-IN')}
                 </span>
