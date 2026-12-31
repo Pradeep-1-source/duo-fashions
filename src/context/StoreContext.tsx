@@ -12,14 +12,19 @@ import {
   SEED_PRODUCTS,
   SEED_SHIPPING_RULES,
   SEED_SITE_SETTINGS,
+  SEED_STUDIO_PRODUCTS,
 } from '../data/seedCatalog';
 import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 
 interface StoreContextValue {
-  /** Published & in-stock storefront products sorted newest first (created_at DESC) */
+  /** Published & in-stock normal storefront products sorted newest first (created_at DESC) */
   products: Product[];
-  /** Complete product list (published + drafts + out-of-stock) for Admin Product Management */
+  /** Complete normal product list (published + drafts + out-of-stock) for Admin Product Management */
   adminProducts: Product[];
+  /** Enabled & active 3D-only Studio designs strictly for customer /customize */
+  studioProducts: Product[];
+  /** Complete 3D-only Studio product list for Admin 3D Studio section */
+  adminStudioProducts: Product[];
   categories: Category[];
   shippingRules: ShippingRule[];
   siteSettings: SiteSettings;
@@ -57,6 +62,7 @@ const LOCAL_KEYS = {
   SHIPPING: 'df_shipping_rules_v1',
   ORDERS: 'df_orders_v1',
   SETTINGS: 'df_site_settings_v1',
+  STUDIO_FALLBACK: 'df_studio_products_v1',
 };
 
 function readLocal<T>(key: string, fallback: T): T {
@@ -94,6 +100,7 @@ function mapProductRow(row: any): Product {
     weight_grams: Number(row.weight_grams),
     delivery_estimate: row.delivery_estimate ?? undefined,
     fit: row.fit,
+    is_studio_only: Boolean(row.is_studio_only),
     is_customizable: Boolean(row.is_customizable),
     is_featured: Boolean(row.is_featured),
     is_trending: Boolean(row.is_trending),
@@ -144,12 +151,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [orders, setOrders] = useState<OrderRecord[]>(() =>
     readLocal(LOCAL_KEYS.ORDERS, [])
   );
+  const [studioColumnReady, setStudioColumnReady] = useState<boolean>(false);
+  const [localStudioFallback, setLocalStudioFallback] = useState<Product[]>(() =>
+    readLocal(LOCAL_KEYS.STUDIO_FALLBACK, SEED_STUDIO_PRODUCTS)
+  );
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   const products = useMemo(() => {
     const activeOnly = storefrontProducts.filter(
-      (p) => p.is_active !== false && Number(p.stock_quantity) > 0
+      (p) => p.is_active !== false && Number(p.stock_quantity) > 0 && p.is_studio_only !== true
     );
     return sortNewestFirst(activeOnly);
   }, [storefrontProducts]);
@@ -160,8 +171,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ? adminProductList
         : storefrontProducts
       : adminProductList;
-    return sortNewestFirst(source);
+    return sortNewestFirst(source.filter((p) => p.is_studio_only !== true));
   }, [adminProductList, storefrontProducts]);
+
+  const adminStudioProducts = useMemo(() => {
+    const mergedSource = isSupabaseConfigured
+      ? adminProductList.length > 0
+        ? adminProductList
+        : storefrontProducts
+      : adminProductList;
+    const dbStudio = mergedSource.filter((p) => p.is_studio_only === true);
+    if (!isSupabaseConfigured || (!studioColumnReady && dbStudio.length === 0)) {
+      const nonStudioCombined = sortNewestFirst([
+        ...localStudioFallback.filter((p) => p.is_studio_only === true),
+        ...dbStudio,
+      ]);
+      return nonStudioCombined;
+    }
+    return sortNewestFirst(dbStudio);
+  }, [adminProductList, storefrontProducts, studioColumnReady, localStudioFallback]);
+
+  const studioProducts = useMemo(() => {
+    return adminStudioProducts.filter(
+      (p) => p.is_active !== false && Number(p.stock_quantity) > 0
+    );
+  }, [adminStudioProducts]);
 
   const refreshCatalog = useCallback(async () => {
     const supabase = getSupabaseClient();
@@ -191,6 +225,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (prodRes.error) {
         setCatalogError(prodRes.error.message || 'Unable to load products from catalog.');
       } else if (prodRes.data) {
+        if (prodRes.data.some((row: any) => typeof row.is_studio_only === 'boolean')) {
+          setStudioColumnReady(true);
+        }
         setStorefrontProducts(prodRes.data.map(mapProductRow));
       }
 
@@ -253,6 +290,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .order('created_at', { ascending: false });
 
     if (!error && data) {
+      if (data.some((row: any) => typeof row.is_studio_only === 'boolean')) {
+        setStudioColumnReady(true);
+      }
       setAdminProductList(data.map(mapProductRow));
     }
   }, []);
@@ -332,9 +372,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const saveProduct = async (product: Product) => {
     const supabase = getSupabaseClient();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        product.id
+      );
+
     if (supabase) {
       const payload = {
-        id: product.id.startsWith('prod-') ? undefined : product.id,
+        id: isUuid ? product.id : undefined,
         category_id: product.category_id,
         name: product.name,
         slug: product.slug,
@@ -346,6 +391,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         weight_grams: product.weight_grams,
         delivery_estimate: product.delivery_estimate || null,
         fit: product.fit,
+        is_studio_only: Boolean(product.is_studio_only),
         is_customizable: product.is_customizable,
         is_featured: product.is_featured,
         is_trending: product.is_trending,
@@ -359,7 +405,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         is_active: product.is_active ?? true,
       };
       const { data, error } = await supabase.from('products').upsert(payload).select().single();
-      if (error) throw error;
+      if (error) {
+        // If 003/002 columns aren't migrated yet for a 3D Studio item, keep local studio fallback in sync cleanly
+        if (product.is_studio_only && error.message?.includes('column')) {
+          const fallbackItem: Product = {
+            ...product,
+            is_studio_only: true,
+            is_active: product.is_active ?? true,
+            created_at: product.created_at || new Date().toISOString(),
+          };
+          setLocalStudioFallback((prev) => {
+            const exists = prev.some((p) => p.id === fallbackItem.id);
+            const next = exists
+              ? prev.map((p) => (p.id === fallbackItem.id ? fallbackItem : p))
+              : [fallbackItem, ...prev];
+            writeLocal(LOCAL_KEYS.STUDIO_FALLBACK, next);
+            return next;
+          });
+          return;
+        }
+        throw error;
+      }
 
       if (data) {
         const { error: delImgErr } = await supabase
@@ -407,13 +473,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const toggleProductPublish = async (productId: string, isActive: boolean) => {
     const supabase = getSupabaseClient();
-    if (supabase && !productId.startsWith('prod-')) {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        productId
+      );
+    if (supabase && isUuid) {
       const { error } = await supabase
         .from('products')
         .update({ is_active: isActive })
         .eq('id', productId);
       if (error) throw error;
       await Promise.all([refreshCatalog(), refreshAdminProducts()]);
+      return;
+    }
+
+    if (localStudioFallback.some((p) => p.id === productId)) {
+      setLocalStudioFallback((prev) => {
+        const next = prev.map((p) => (p.id === productId ? { ...p, is_active: isActive } : p));
+        writeLocal(LOCAL_KEYS.STUDIO_FALLBACK, next);
+        return next;
+      });
       return;
     }
 
@@ -430,10 +509,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteProduct = async (productId: string) => {
     const supabase = getSupabaseClient();
-    if (supabase && !productId.startsWith('prod-')) {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        productId
+      );
+    if (supabase && isUuid) {
       const { error } = await supabase.from('products').delete().eq('id', productId);
       if (error) throw error;
       await Promise.all([refreshCatalog(), refreshAdminProducts()]);
+      return;
+    }
+
+    if (localStudioFallback.some((p) => p.id === productId)) {
+      setLocalStudioFallback((prev) => {
+        const next = prev.filter((p) => p.id !== productId);
+        writeLocal(LOCAL_KEYS.STUDIO_FALLBACK, next);
+        return next;
+      });
       return;
     }
 
@@ -646,6 +738,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         products,
         adminProducts,
+        studioProducts,
+        adminStudioProducts,
         categories,
         shippingRules,
         siteSettings,

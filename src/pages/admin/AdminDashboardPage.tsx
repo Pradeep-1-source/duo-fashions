@@ -23,6 +23,8 @@ import {
   MessageCircle,
   Clock,
   Copy,
+  Box,
+  Sparkles,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
@@ -50,16 +52,27 @@ type AdminTab =
   | 'products'
   | 'categories'
   | 'orders'
-  | 'designs'
+  | 'studio3d'
+  | 'orders3d'
   | 'customizer'
   | 'shipping';
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
+const STUDIO_COLOR_PRESETS: ColorOption[] = [
+  { name: 'Black', hex: '#18181B' },
+  { name: 'White', hex: '#FFFFFF' },
+  { name: 'Warm Cream', hex: '#F4EFE4' },
+  { name: 'Red', hex: '#DC2626' },
+  { name: 'Blue', hex: '#2563EB' },
+  { name: 'Lavender', hex: '#A78BFA' },
+];
+
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const {
     adminProducts,
+    adminStudioProducts,
     categories,
     orders,
     shippingRules,
@@ -104,6 +117,12 @@ export function AdminDashboardPage() {
   const [orderPriceDrafts, setOrderPriceDrafts] = useState<
     Record<string, { finalPrice: string; notes: string }>
   >({});
+
+  // Dedicated 3D Studio Product Form State (strictly is_studio_only: true)
+  const [editingStudioDesign, setEditingStudioDesign] = useState<Partial<Product> | null>(null);
+  const [studioThumbUploading, setStudioThumbUploading] = useState(false);
+  const [studioNewColorName, setStudioNewColorName] = useState('');
+  const [studioNewColorHex, setStudioNewColorHex] = useState('#18181B');
 
   useEffect(() => {
     async function checkAuth() {
@@ -150,48 +169,261 @@ export function AdminDashboardPage() {
     navigate('/admin/login');
   };
 
+  const studioProductIdSet = useMemo(
+    () => new Set(adminStudioProducts.map((p) => p.id)),
+    [adminStudioProducts]
+  );
+
+  const is3DOrder = useMemo(
+    () => (ord: OrderRecord) =>
+      ord.items.some((i) => i.is_customized || studioProductIdSet.has(i.product_id)),
+    [studioProductIdSet]
+  );
+
+  const normalOrders = useMemo(
+    () => orders.filter((o) => !is3DOrder(o)),
+    [orders, is3DOrder]
+  );
+
+  const studio3dOrders = useMemo(
+    () => orders.filter((o) => is3DOrder(o)),
+    [orders, is3DOrder]
+  );
+
   // KPI Metrics
   const stats = useMemo(() => {
     const totalRevenue = orders
       .filter((o) => o.payment_status === 'paid')
       .reduce((sum, o) => sum + o.grand_total, 0);
     const pendingOrders = orders.filter((o) => o.order_status === 'pending').length;
-    const customOrders = orders.filter((o) => o.items.some((i) => i.is_customized)).length;
-    const uniqueCustomers = new Set(orders.map((o) => o.mobile_number)).size;
+    const customOrders = studio3dOrders.length;
 
     return {
       totalOrders: orders.length,
       totalRevenue,
       totalProducts: adminProducts.length,
+      totalStudioDesigns: adminStudioProducts.length,
       pendingOrders,
       customOrders,
-      uniqueCustomers,
     };
-  }, [orders, adminProducts]);
+  }, [orders, adminProducts, adminStudioProducts, studio3dOrders]);
 
-  const customOrderItems = useMemo(() => {
-    const rows: Array<{
-      order: OrderRecord;
-      orderNumber: string;
-      customerName: string;
-      createdAt: string;
-      item: OrderRecord['items'][number];
-    }> = [];
-    for (const o of orders) {
-      for (const item of o.items) {
-        if (item.is_customized) {
-          rows.push({
-            order: o,
-            orderNumber: o.order_number,
-            customerName: o.customer_name,
-            createdAt: o.created_at,
-            item,
-          });
-        }
+  // Dedicated 3D Studio Management Handlers
+  const openNewStudioDesignForm = () => {
+    setEditingStudioDesign({
+      name: '',
+      description: '',
+      fit: 'oversized',
+      weight_grams: 250,
+      price: 499,
+      base_price: 499,
+      stock_quantity: 200,
+      is_studio_only: true,
+      is_customizable: true,
+      is_active: true,
+      available_colors: [
+        { name: 'Black', hex: '#18181B' },
+        { name: 'White', hex: '#FFFFFF' },
+        { name: 'Warm Cream', hex: '#F4EFE4' },
+      ],
+      available_sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+      size_stock: { S: 40, M: 40, L: 40, XL: 40, XXL: 40 },
+      size_prices: { S: 499, M: 499, L: 549, XL: 599, XXL: 649 },
+      images: [],
+    });
+  };
+
+  const openEditStudioDesignForm = (p: Product) => {
+    const sizePrices: Record<string, number> = { ...(p.size_prices ?? {}) };
+    for (const sz of p.available_sizes) {
+      if (sizePrices[sz] === undefined) {
+        sizePrices[sz] = p.price;
       }
     }
-    return rows;
-  }, [orders]);
+    setEditingStudioDesign({
+      ...p,
+      is_studio_only: true,
+      size_prices: sizePrices,
+      size_stock: { ...(p.size_stock ?? {}) },
+    });
+  };
+
+  const toggleStudioColor = (c: ColorOption) => {
+    if (!editingStudioDesign) return;
+    const cur = editingStudioDesign.available_colors ?? [];
+    const exists = cur.some((x) => x.name.toLowerCase() === c.name.toLowerCase());
+    setEditingStudioDesign({
+      ...editingStudioDesign,
+      available_colors: exists
+        ? cur.filter((x) => x.name.toLowerCase() !== c.name.toLowerCase())
+        : [...cur, c],
+    });
+  };
+
+  const addCustomStudioColor = () => {
+    if (!editingStudioDesign || !studioNewColorName.trim()) return;
+    const cur = editingStudioDesign.available_colors ?? [];
+    if (cur.some((x) => x.name.toLowerCase() === studioNewColorName.trim().toLowerCase())) return;
+    setEditingStudioDesign({
+      ...editingStudioDesign,
+      available_colors: [...cur, { name: studioNewColorName.trim(), hex: studioNewColorHex }],
+    });
+    setStudioNewColorName('');
+  };
+
+  const updateStudioColorHex = (name: string, hex: string) => {
+    if (!editingStudioDesign) return;
+    setEditingStudioDesign({
+      ...editingStudioDesign,
+      available_colors: (editingStudioDesign.available_colors ?? []).map((c) =>
+        c.name === name ? { ...c, hex } : c
+      ),
+    });
+  };
+
+  const toggleStudioSize = (sz: string) => {
+    if (!editingStudioDesign) return;
+    const curSizes = editingStudioDesign.available_sizes ?? [];
+    const curPrices = { ...(editingStudioDesign.size_prices ?? {}) };
+    const curStock = { ...(editingStudioDesign.size_stock ?? {}) };
+    let nextSizes: string[];
+
+    if (curSizes.includes(sz)) {
+      nextSizes = curSizes.filter((s) => s !== sz);
+      delete curPrices[sz];
+      delete curStock[sz];
+    } else {
+      nextSizes = ALL_SIZES.filter((s) => s === sz || curSizes.includes(s));
+      curPrices[sz] = curPrices[sz] ?? Number(editingStudioDesign.price ?? 499);
+      curStock[sz] = curStock[sz] ?? 40;
+    }
+    const totalStock = Object.values(curStock).reduce((a, b) => a + Number(b || 0), 0);
+    setEditingStudioDesign({
+      ...editingStudioDesign,
+      available_sizes: nextSizes,
+      size_prices: curPrices,
+      size_stock: curStock,
+      stock_quantity: Math.max(totalStock, editingStudioDesign.stock_quantity ?? 100),
+    });
+  };
+
+  const handleStudioThumbUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !editingStudioDesign) return;
+    e.target.value = '';
+    setStudioThumbUploading(true);
+    try {
+      const supabase = getSupabaseClient();
+      let url = '';
+      let storagePath = '';
+      if (supabase && isSupabaseConfigured) {
+        const path = `studio/${Date.now()}-${file.name}`;
+        const { error } = await supabase.storage.from('product-images').upload(path, file);
+        if (!error) {
+          url = supabase.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+          storagePath = path;
+        }
+      }
+      if (!url) {
+        url = await new Promise<string>((res) => {
+          const r = new FileReader();
+          r.onload = () => res(String(r.result));
+          r.readAsDataURL(file);
+        });
+      }
+      setEditingStudioDesign({
+        ...editingStudioDesign,
+        images: [
+          {
+            id: `studio-img-${Date.now()}`,
+            product_id: editingStudioDesign.id || '',
+            storage_path: storagePath,
+            url,
+            alt_text: editingStudioDesign.name || file.name,
+            is_primary: true,
+            display_order: 1,
+          },
+        ],
+      });
+    } finally {
+      setStudioThumbUploading(false);
+    }
+  };
+
+  const handleSaveStudioDesign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudioDesign?.name?.trim()) return;
+
+    const customCat =
+      categories.find((c) => c.slug === 'custom-printed-t-shirts') ?? categories[0];
+    const sizes =
+      editingStudioDesign.available_sizes && editingStudioDesign.available_sizes.length > 0
+        ? editingStudioDesign.available_sizes
+        : ['S', 'M', 'L', 'XL', 'XXL'];
+    const colors =
+      editingStudioDesign.available_colors && editingStudioDesign.available_colors.length > 0
+        ? editingStudioDesign.available_colors
+        : STUDIO_COLOR_PRESETS.slice(0, 3);
+
+    const cleanSizePrices: Record<string, number> = {};
+    for (const sz of sizes) {
+      const p = Number(editingStudioDesign.size_prices?.[sz]);
+      cleanSizePrices[sz] =
+        !Number.isNaN(p) && p > 0 ? p : Number(editingStudioDesign.price ?? 499);
+    }
+    const minPrice = Math.min(...Object.values(cleanSizePrices));
+
+    const slug =
+      editingStudioDesign.slug ||
+      `studio-${editingStudioDesign.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')}-${Date.now().toString(36).slice(-4)}`;
+
+    const studioProduct: Product = {
+      id: editingStudioDesign.id || `studio-${Date.now()}`,
+      category_id: customCat?.id || 'cat-custom',
+      category_name: customCat?.name || 'Custom Printed T-shirts',
+      category_slug: customCat?.slug || 'custom-printed-t-shirts',
+      name: editingStudioDesign.name.trim(),
+      slug,
+      description: editingStudioDesign.description || '',
+      base_price: minPrice,
+      price: minPrice,
+      size_prices: cleanSizePrices,
+      weight_grams: Number(editingStudioDesign.weight_grams ?? 250),
+      delivery_estimate: editingStudioDesign.delivery_estimate?.trim() || undefined,
+      fit: (editingStudioDesign.fit as GarmentFit) || 'oversized',
+      is_studio_only: true,
+      is_customizable: true,
+      is_featured: false,
+      is_trending: false,
+      is_new_arrival: false,
+      is_active: editingStudioDesign.is_active ?? true,
+      stock_quantity: Math.max(1, Number(editingStudioDesign.stock_quantity ?? 200)),
+      available_colors: colors,
+      available_sizes: sizes,
+      size_stock: editingStudioDesign.size_stock,
+      created_at: editingStudioDesign.created_at || new Date().toISOString(),
+      images:
+        editingStudioDesign.images && editingStudioDesign.images.length > 0
+          ? editingStudioDesign.images
+          : [
+              {
+                id: `studio-img-${Date.now()}`,
+                product_id: editingStudioDesign.id || '',
+                storage_path: '',
+                url: '/images/hanging-plain-duo.jpg',
+                alt_text: editingStudioDesign.name.trim(),
+                is_primary: true,
+                display_order: 1,
+              },
+            ],
+    };
+
+    await saveProduct(studioProduct);
+    setEditingStudioDesign(null);
+  };
 
   // ==========================================
   // PRODUCT GALLERY, COLOURS & PER-SIZE STOCK
@@ -754,8 +986,9 @@ export function AdminDashboardPage() {
                 { id: 'products', label: 'Products & Inventory', icon: Package },
                 { id: 'categories', label: 'Categories', icon: FolderTree },
                 { id: 'orders', label: 'Orders & Addresses', icon: ShoppingCart },
-                { id: 'designs', label: 'Custom Designs', icon: Palette },
-                { id: 'customizer', label: '3D Studio, Delivery & WA', icon: Sliders },
+                { id: 'studio3d', label: '3D Studio', icon: Box },
+                { id: 'orders3d', label: '3D Orders', icon: Palette },
+                { id: 'customizer', label: 'Delivery & WhatsApp', icon: Sliders },
                 { id: 'shipping', label: 'Regional Shipping', icon: Truck },
               ] as const
             ).map((tab) => (
@@ -1635,14 +1868,13 @@ export function AdminDashboardPage() {
               )}
             </div>
 
-            {orders.length === 0 ? (
+            {normalOrders.length === 0 ? (
               <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
-                No orders placed yet. Complete a guest checkout to inspect live orders and download
-                customer addresses here.
+                No normal product orders placed yet. Custom 3D orders appear separately under the 3D Orders tab.
               </div>
             ) : (
               <div className="space-y-4">
-                {orders.map((ord) => (
+                {normalOrders.map((ord) => (
                   <div
                     key={ord.id}
                     className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs"
@@ -1722,77 +1954,579 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 5. CUSTOM DESIGN MANAGEMENT */}
-        {activeTab === 'designs' && (
+        {/* 5. 3D STUDIO — INDEPENDENT 3D T-SHIRT DESIGN MANAGEMENT */}
+        {activeTab === 'studio3d' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
+                  3D Studio — Custom Garment Management
+                </h1>
+                <p className="text-xs text-[#5C564E] mt-1">
+                  Manage T-shirt designs exclusively for <code className="font-mono">/customize</code>.
+                  Normal e-commerce products stay separate and never mix into the 3D Studio.
+                </p>
+              </div>
+              <button
+                type="button"
+                data-testid="add-3d-design-button"
+                onClick={openNewStudioDesignForm}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add 3D T-Shirt Design
+              </button>
+            </div>
+
+            {editingStudioDesign && (
+              <form
+                onSubmit={handleSaveStudioDesign}
+                className="rounded-[24px] bg-white border-2 border-[#A68555]/45 p-6 sm:p-8 space-y-6 shadow-md"
+                data-testid="admin-3d-design-form"
+              >
+                <div className="flex items-center justify-between border-b border-[#E4D9C8] pb-4">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#8C6B3F]" />
+                    <h2 className="font-display text-base font-bold uppercase tracking-[0.14em]">
+                      {editingStudioDesign.id ? 'Edit 3D T-Shirt Design' : 'Add New 3D T-Shirt Design'}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingStudioDesign(null)}
+                    className="p-1.5 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* A. Design Specs & Thumbnail */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 text-xs">
+                  <div className="md:col-span-3 space-y-2">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                      Product Thumbnail *
+                    </span>
+                    <div className="aspect-[4/5] rounded-2xl border border-[#DFD6C7] bg-[#F3ECE1] overflow-hidden flex items-center justify-center">
+                      {editingStudioDesign.images?.[0]?.url ? (
+                        <img
+                          src={editingStudioDesign.images[0].url}
+                          alt="3D Design thumbnail"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[11px] text-[#6B7280] px-4 text-center">
+                          No thumbnail uploaded
+                        </span>
+                      )}
+                    </div>
+                    <label className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-[#141414] text-white text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer hover:bg-[#9E7E52]">
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      {studioThumbUploading ? 'Uploading...' : 'Upload Thumbnail'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleStudioThumbUpload}
+                        className="hidden"
+                        data-testid="studio-thumb-upload"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="md:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <label className="space-y-1.5 sm:col-span-2">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        3D T-Shirt / Design Name *
+                      </span>
+                      <input
+                        required
+                        value={editingStudioDesign.name || ''}
+                        onChange={(e) =>
+                          setEditingStudioDesign({ ...editingStudioDesign, name: e.target.value })
+                        }
+                        placeholder="e.g. Heavyweight Boxy 3D Custom Tee"
+                        data-testid="studio-design-name"
+                        className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
+                      />
+                    </label>
+
+                    <label className="space-y-1.5">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        Garment Type *
+                      </span>
+                      <select
+                        value={editingStudioDesign.fit || 'oversized'}
+                        onChange={(e) =>
+                          setEditingStudioDesign({
+                            ...editingStudioDesign,
+                            fit: e.target.value as GarmentFit,
+                          })
+                        }
+                        data-testid="studio-design-fit"
+                        className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
+                      >
+                        <option value="oversized">Oversized (Drop-Shoulder 3D Mesh)</option>
+                        <option value="regular">Regular Fit (Classic Crew 3D Mesh)</option>
+                      </select>
+                    </label>
+
+                    <label className="space-y-1.5">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        Weight (Grams) *
+                      </span>
+                      <input
+                        required
+                        type="number"
+                        min={50}
+                        value={editingStudioDesign.weight_grams ?? 250}
+                        onChange={(e) =>
+                          setEditingStudioDesign({
+                            ...editingStudioDesign,
+                            weight_grams: Number(e.target.value),
+                          })
+                        }
+                        className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
+                      />
+                    </label>
+
+                    <label className="space-y-1.5 sm:col-span-2">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        Product Description
+                      </span>
+                      <textarea
+                        rows={2}
+                        value={editingStudioDesign.description || ''}
+                        onChange={(e) =>
+                          setEditingStudioDesign({
+                            ...editingStudioDesign,
+                            description: e.target.value,
+                          })
+                        }
+                        placeholder="250 GSM combed cotton optimized for high-definition front and back 3D printing."
+                        className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
+                      />
+                    </label>
+
+                    <label className="inline-flex items-center gap-2 font-bold text-[#059669] cursor-pointer sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={editingStudioDesign.is_active ?? true}
+                        onChange={(e) =>
+                          setEditingStudioDesign({
+                            ...editingStudioDesign,
+                            is_active: e.target.checked,
+                          })
+                        }
+                      />
+                      <span>Enabled & Available in Customer 3D Studio (/customize)</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* B. Manage Available Colours for this 3D Design */}
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
+                        Available Colours for This 3D Design ({(editingStudioDesign.available_colors ?? []).length})
+                      </span>
+                      <span className="text-[11px] text-[#6B7280]">
+                        Select preset shades, adjust any hex swatch directly, or add a custom colour.
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Preset Colour Toggles */}
+                  <div className="flex flex-wrap gap-2">
+                    {STUDIO_COLOR_PRESETS.map((preset) => {
+                      const active = (editingStudioDesign.available_colors ?? []).some(
+                        (c) => c.name.toLowerCase() === preset.name.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() => toggleStudioColor(preset)}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                            active
+                              ? 'bg-[#141414] text-white border-[#141414]'
+                              : 'bg-white text-[#5C564E] border-[#DFD6C7] hover:border-[#141414]'
+                          }`}
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/25"
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                          {preset.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Editable Active Colours Chips */}
+                  {(editingStudioDesign.available_colors ?? []).length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {(editingStudioDesign.available_colors ?? []).map((c) => (
+                        <div
+                          key={c.name}
+                          className="inline-flex items-center gap-2 pl-2.5 pr-2 py-1.5 rounded-full bg-white border border-[#DFD6C7] text-xs font-bold"
+                        >
+                          <input
+                            type="color"
+                            value={c.hex}
+                            onChange={(e) => updateStudioColorHex(c.name, e.target.value)}
+                            title={`Edit hex for ${c.name}`}
+                            className="w-5 h-5 rounded-full border-0 bg-transparent cursor-pointer"
+                          />
+                          <span>{c.name}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleStudioColor(c)}
+                            title="Remove colour"
+                            className="p-0.5 rounded-full hover:text-red-600 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Add Custom Color via Picker */}
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <input
+                      type="text"
+                      value={studioNewColorName}
+                      onChange={(e) => setStudioNewColorName(e.target.value)}
+                      placeholder="Custom colour name (e.g. Sage Olive)"
+                      className="rounded-xl border border-[#DFD6C7] bg-white px-3 py-1.5 text-xs w-56"
+                    />
+                    <input
+                      type="color"
+                      value={studioNewColorHex}
+                      onChange={(e) => setStudioNewColorHex(e.target.value)}
+                      className="w-9 h-8 rounded-lg border border-[#DFD6C7] cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={addCustomStudioColor}
+                      className="px-4 py-1.5 rounded-full bg-[#141414] text-white text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer hover:bg-[#9E7E52]"
+                    >
+                      + Add Custom Colour
+                    </button>
+                  </div>
+                </div>
+
+                {/* C. Sizes and Individual Prices */}
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
+                      Sizes & Individual Prices (₹) *
+                    </span>
+                    <span className="text-[11px] text-[#6B7280]">
+                      Enable sizes for this 3D design and enter the exact selling price for each size.
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
+                    {ALL_SIZES.map((sz) => {
+                      const enabled = (editingStudioDesign.available_sizes ?? []).includes(sz);
+                      const szPrice = editingStudioDesign.size_prices?.[sz] ?? 499;
+                      return (
+                        <div
+                          key={sz}
+                          className={`rounded-xl border p-3 space-y-2 transition-colors ${
+                            enabled
+                              ? 'bg-white border-[#A68555]'
+                              : 'bg-white/50 border-[#DFD6C7] opacity-60'
+                          }`}
+                        >
+                          <label className="flex items-center justify-between text-xs font-bold cursor-pointer">
+                            <span>{sz}</span>
+                            <input
+                              type="checkbox"
+                              checked={enabled}
+                              onChange={() => toggleStudioSize(sz)}
+                            />
+                          </label>
+                          {enabled && (
+                            <label className="block space-y-1">
+                              <span className="text-[10px] uppercase tracking-[0.08em] text-[#8C6B3F] font-semibold block">
+                                Price (₹)
+                              </span>
+                              <input
+                                required
+                                type="number"
+                                min={1}
+                                value={szPrice}
+                                onChange={(e) =>
+                                  setEditingStudioDesign({
+                                    ...editingStudioDesign,
+                                    size_prices: {
+                                      ...(editingStudioDesign.size_prices ?? {}),
+                                      [sz]: Math.max(1, Number(e.target.value)),
+                                    },
+                                  })
+                                }
+                                data-testid={`studio-size-price-${sz}`}
+                                className="w-full rounded-lg border border-[#DFD6C7] px-2 py-1.5 text-xs font-bold text-[#141414]"
+                              />
+                            </label>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pt-1">
+                  <button
+                    type="submit"
+                    data-testid="save-3d-design-button"
+                    className="px-7 py-3 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer shadow-sm"
+                  >
+                    Save 3D T-Shirt Design
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingStudioDesign(null)}
+                    className="px-6 py-3 rounded-full border border-[#DFD6C7] text-xs font-bold uppercase tracking-[0.14em] cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Existing 3D Studio Products List */}
+            {adminStudioProducts.length === 0 ? (
+              <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
+                No 3D Studio T-shirt designs configured yet. Click <strong>Add 3D T-Shirt Design</strong> above to publish garments to <code className="font-mono">/customize</code>.
+              </div>
+            ) : (
+              <div className="rounded-[22px] bg-white border border-[#E4D9C8] overflow-x-auto shadow-xs">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#F3ECE1] border-b border-[#E4D9C8] uppercase tracking-[0.14em] text-[#5C564E]">
+                    <tr>
+                      <th className="p-4">3D Design</th>
+                      <th className="p-4">Type & Weight</th>
+                      <th className="p-4">Available Colours</th>
+                      <th className="p-4">Sizes & Individual Prices</th>
+                      <th className="p-4">Availability</th>
+                      <th className="p-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4D9C8]">
+                    {adminStudioProducts.map((p) => (
+                      <tr key={p.id} data-testid={`studio-row-${p.slug}`}>
+                        <td className="p-4 font-medium flex items-center gap-3">
+                          <img
+                            src={p.images[0]?.url || '/images/hanging-plain-duo.jpg'}
+                            alt={p.name}
+                            className="w-11 h-14 rounded-lg object-cover border border-[#E4D9C8]"
+                          />
+                          <div>
+                            <p className="font-bold text-[#141414]">{p.name}</p>
+                            <p className="text-[11px] text-[#6B7280] line-clamp-1 max-w-xs">
+                              {p.description}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="p-4 capitalize text-[#5C564E]">
+                          <p className="font-semibold text-[#141414]">{p.fit} Fit</p>
+                          <p className="text-[11px]">{p.weight_grams}g</p>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex flex-wrap items-center gap-1.5 max-w-[180px]">
+                            {p.available_colors.map((c) => (
+                              <span
+                                key={c.name}
+                                title={c.name}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3ECE1] text-[10px] font-semibold"
+                              >
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full border border-black/25"
+                                  style={{ backgroundColor: c.hex }}
+                                />
+                                {c.name}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <div className="flex flex-wrap gap-1.5 max-w-[260px]">
+                            {p.available_sizes.map((sz) => {
+                              const szP = p.size_prices?.[sz] ?? p.price;
+                              return (
+                                <span
+                                  key={sz}
+                                  className="px-2 py-0.5 rounded-md bg-[#FBF8F3] border border-[#E4D9C8] text-[10px] font-bold"
+                                >
+                                  {sz}: ₹{szP}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </td>
+                        <td className="p-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleProductPublish(p.id, !(p.is_active !== false))}
+                            className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer ${
+                              p.is_active !== false
+                                ? 'bg-[#E3F5EC] text-[#059669]'
+                                : 'bg-[#F3ECE1] text-[#6B7280]'
+                            }`}
+                          >
+                            {p.is_active !== false ? 'Enabled in /customize' : 'Disabled'}
+                          </button>
+                        </td>
+                        <td className="p-4 text-right space-x-2">
+                          <button
+                            type="button"
+                            aria-label="Edit 3D design"
+                            onClick={() => openEditStudioDesignForm(p)}
+                            className="p-2 rounded-xl border border-[#DFD6C7] hover:border-[#141414] cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label="Delete 3D design"
+                            onClick={() => deleteProduct(p.id)}
+                            className="p-2 rounded-xl border border-[#DFD6C7] hover:text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 6. 3D ORDERS — DEDICATED 3D CUSTOMIZATION ORDER MANAGEMENT */}
+        {activeTab === 'orders3d' && (
           <div className="space-y-6">
             <div>
               <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                Custom Design Print Queue
+                3D Orders — Custom Studio Queue ({studio3dOrders.length})
               </h1>
               <p className="text-xs text-[#5C564E] mt-1">
-                Review final front/back previews and download original high-res uploaded artwork
-                for production printing.
+                Orders placed through the 3D Customization Studio. Inspect selected designs, size
+                prices, customer details, download original front/back artwork for printing, and manage
+                order & price confirmation status.
               </p>
             </div>
 
-            {customOrderItems.length === 0 ? (
+            {studio3dOrders.length === 0 ? (
               <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
-                No custom-printed T-shirt orders received yet.
+                No orders have been placed through the 3D Customization Studio yet.
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6">
-                {customOrderItems.map(({ order, orderNumber, customerName, item }) => {
-                  const cd = item.custom_design;
-                  const draft = orderPriceDrafts[order.id] ?? {
-                    finalPrice: String(order.approved_final_price ?? order.grand_total),
-                    notes: order.admin_price_notes ?? '',
+              <div className="space-y-6">
+                {studio3dOrders.map((ord) => {
+                  const draft = orderPriceDrafts[ord.id] ?? {
+                    finalPrice: String(ord.approved_final_price ?? ord.grand_total),
+                    notes: ord.admin_price_notes ?? '',
                   };
-                  const paymentLink = `${window.location.origin}/pay-order/${orderNumber}`;
+                  const paymentLink = `${window.location.origin}/pay-order/${ord.order_number}`;
                   const customerWaHref = buildWhatsAppUrl(
-                    order.mobile_number,
-                    `Hello ${customerName}, regarding your DUO FASHIONS Custom Order ${orderNumber}: final confirmed total is ₹${draft.finalPrice}. Complete online payment here: ${paymentLink}`
+                    ord.mobile_number,
+                    `Hello ${ord.customer_name}, regarding your DUO FASHIONS 3D Order ${ord.order_number}: final confirmed total is ₹${draft.finalPrice}. Complete online payment here: ${paymentLink}`
                   );
 
                   return (
                     <div
-                      key={item.id}
-                      className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs"
-                      data-testid="admin-custom-design-card"
+                      key={ord.id}
+                      className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs"
+                      data-testid="admin-3d-order-card"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4D9C8] pb-3">
+                      {/* 3D Order Header: Order ID, Date, Totals, Payment Status & Order Status */}
+                      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4D9C8] pb-4">
                         <div>
-                          <p className="font-mono text-sm font-bold">
-                            {orderNumber} — {customerName} ({order.mobile_number})
-                          </p>
-                          <p className="text-xs text-[#6B7280] mt-0.5">
-                            {item.product_name} · Colour: {item.color_name} · Size: {item.size} ·
-                            Qty: {item.quantity} · Current Total: ₹
-                            {order.grand_total.toLocaleString('en-IN')}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-sm font-bold text-[#141414]">
+                              3D Order: {ord.order_number}
+                            </span>
+                            <span
+                              className={`px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] ${
+                                ord.payment_status === 'paid'
+                                  ? 'bg-[#E3F5EC] text-[#059669]'
+                                  : 'bg-amber-100 text-amber-800'
+                              }`}
+                            >
+                              Payment: {ord.payment_status.replace(/_/g, ' ')}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#6B7280] mt-1">
+                            Order Date: {new Date(ord.created_at).toLocaleString()} · Shipping: ₹
+                            {ord.shipping_charge.toLocaleString('en-IN')} · Total:{' '}
+                            <strong className="text-[#141414]">
+                              ₹{ord.grand_total.toLocaleString('en-IN')}
+                            </strong>
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] ${
-                              order.order_status === 'price_confirmation_required'
-                                ? 'bg-amber-100 text-amber-800'
-                                : order.order_status === 'price_approved'
-                                  ? 'bg-[#E3F5EC] text-[#059669]'
-                                  : 'bg-[#F3ECE1] text-[#5C564E]'
-                            }`}
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => downloadOrderAddressSlip(ord)}
+                            data-testid={`download-address-${ord.order_number}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F3ECE1] border border-[#DFD6C7] text-[11px] font-bold uppercase tracking-[0.12em] text-[#141414] hover:border-[#A68555] cursor-pointer"
                           >
-                            {order.order_status.replace(/_/g, ' ')}
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#141414] text-white px-3.5 py-1">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full border border-white/40"
-                              style={{ backgroundColor: item.color_hex }}
-                            />
-                            {item.color_name}
-                          </span>
+                            <Download className="w-3.5 h-3.5" /> Address Slip
+                          </button>
+
+                          <select
+                            value={ord.order_status}
+                            onChange={(e) =>
+                              updateOrderStatus(ord.id, e.target.value as OrderStatus)
+                            }
+                            aria-label={`Order status for ${ord.order_number}`}
+                            className="rounded-full border border-[#141414] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.12em] bg-white"
+                          >
+                            <option value="pending">Pending</option>
+                            <option value="price_confirmation_required">
+                              Price Confirmation Required
+                            </option>
+                            <option value="price_approved">Price Approved (Awaiting Pay)</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="printing">Printing</option>
+                            <option value="shipped">Shipped</option>
+                            <option value="delivered">Delivered</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
                         </div>
                       </div>
 
-                      {/* Price Confirmation & WhatsApp Approval Bar */}
+                      {/* Customer Details & Delivery Address */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div className="rounded-2xl bg-[#F3ECE1] p-4 space-y-1">
+                          <p className="uppercase tracking-[0.14em] font-bold text-[#8C6D46]">
+                            Customer Contact
+                          </p>
+                          <p className="font-bold text-sm text-[#141414]">{ord.customer_name}</p>
+                          <p className="text-[#5C564E]">Mobile: {ord.mobile_number}</p>
+                          <p className="text-[#5C564E]">Email: {ord.email || 'Not provided'}</p>
+                        </div>
+
+                        <div className="rounded-2xl bg-[#F3ECE1] p-4 space-y-1">
+                          <p className="inline-flex items-center gap-1 uppercase tracking-[0.14em] font-bold text-[#8C6B3F]">
+                            <MapPin className="w-3.5 h-3.5" /> Delivery Address
+                          </p>
+                          <p className="text-[#141414] font-medium leading-relaxed">
+                            {ord.full_address}, {ord.city}, {ord.state} — {ord.pincode}
+                          </p>
+                          <p className="text-[11px] text-[#5C564E]">
+                            Weight: {ord.total_weight_grams}g · Shipping: ₹{ord.shipping_charge} ·
+                            Total: ₹{ord.grand_total.toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Custom Price Confirmation Controls */}
                       <div className="rounded-2xl border border-[#E4D9C8] bg-[#FAF6EE] p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end text-xs">
                         <label className="lg:col-span-3 space-y-1">
                           <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5C564E] block">
@@ -1805,7 +2539,7 @@ export function AdminDashboardPage() {
                             onChange={(e) =>
                               setOrderPriceDrafts((prev) => ({
                                 ...prev,
-                                [order.id]: { ...draft, finalPrice: e.target.value },
+                                [ord.id]: { ...draft, finalPrice: e.target.value },
                               }))
                             }
                             className="w-full rounded-xl border border-[#DFD6C7] bg-white px-3 py-2 text-sm font-bold"
@@ -1814,7 +2548,7 @@ export function AdminDashboardPage() {
 
                         <label className="lg:col-span-4 space-y-1">
                           <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5C564E] block">
-                            Print Complexity Note
+                            Print Complexity / Price Note
                           </span>
                           <input
                             type="text"
@@ -1822,10 +2556,10 @@ export function AdminDashboardPage() {
                             onChange={(e) =>
                               setOrderPriceDrafts((prev) => ({
                                 ...prev,
-                                [order.id]: { ...draft, notes: e.target.value },
+                                [ord.id]: { ...draft, notes: e.target.value },
                               }))
                             }
-                            placeholder="e.g. Oversized metallic back print approved"
+                            placeholder="e.g. Oversized DTF back graphic quote confirmed"
                             className="w-full rounded-xl border border-[#DFD6C7] bg-white px-3 py-2 text-xs"
                           />
                         </label>
@@ -1834,7 +2568,7 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              updateOrderPriceApproval(order.id, {
+                              updateOrderPriceApproval(ord.id, {
                                 priceConfirmationRequired: true,
                                 adminPriceNotes: draft.notes,
                                 orderStatus: 'price_confirmation_required',
@@ -1848,9 +2582,9 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() =>
-                              updateOrderPriceApproval(order.id, {
+                              updateOrderPriceApproval(ord.id, {
                                 priceConfirmationRequired: false,
-                                approvedFinalPrice: Number(draft.finalPrice || order.grand_total),
+                                approvedFinalPrice: Number(draft.finalPrice || ord.grand_total),
                                 adminPriceNotes: draft.notes,
                                 orderStatus: 'price_approved',
                               })
@@ -1872,7 +2606,6 @@ export function AdminDashboardPage() {
                           <button
                             type="button"
                             onClick={() => navigator.clipboard?.writeText(paymentLink)}
-                            title="Copy online Razorpay link for approved custom order"
                             className="px-3 py-2 rounded-full bg-white border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center gap-1 cursor-pointer"
                           >
                             <Copy className="w-3 h-3" /> Pay Link
@@ -1880,188 +2613,224 @@ export function AdminDashboardPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs">
-                        {/* Front Uploaded & BG-Removed Cutout */}
-                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
-                              Front Print Artwork
-                            </p>
-                            {cd?.processed_front_url && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
-                                BG Removed
-                              </span>
-                            )}
-                          </div>
-                          <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
-                            {cd?.processed_front_url || cd?.original_front_url ? (
-                              <img
-                                src={cd.processed_front_url || cd.original_front_url || ''}
-                                alt="Front artwork"
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <span className="text-slate-400">None</span>
-                            )}
-                          </div>
-                          <div className="space-y-1.5">
-                            {cd?.processed_front_url && (
-                              <button
-                                type="button"
-                                data-testid="download-front-cutout"
-                                onClick={() =>
-                                  downloadArtwork(
-                                    cd.processed_front_url,
-                                    `${orderNumber}-front-bg-removed.png`
-                                  )
-                                }
-                                className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
-                              >
-                                <Download className="w-3 h-3" /> Download Cutout (No BG)
-                              </button>
-                            )}
-                            {cd?.original_front_url && (
-                              <button
-                                type="button"
-                                data-testid="download-front-original"
-                                onClick={() =>
-                                  downloadArtwork(
-                                    cd.original_front_url,
-                                    `${orderNumber}-front-original.png`
-                                  )
-                                }
-                                className="w-full py-2 rounded-full bg-[#9E7E52] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#856840]"
-                              >
-                                <Download className="w-3 h-3" /> Download Original
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Final Front Preview */}
-                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
-                          <div className="space-y-2">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
-                              Final Front Preview
-                            </p>
-                            <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
-                              {cd?.final_front_preview_url ? (
-                                <img
-                                  src={cd.final_front_preview_url}
-                                  alt="Final front preview"
-                                  className="w-full h-full object-contain"
-                                />
-                              ) : (
-                                <span className="text-slate-400">None</span>
-                              )}
-                            </div>
-                          </div>
-                          {cd?.final_front_preview_url && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadArtwork(
-                                  cd.final_front_preview_url,
-                                  `${orderNumber}-front-preview.png`
-                                )
-                              }
-                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
+                      {/* Ordered 3D Items + Original Artwork + Final Previews */}
+                      <div className="space-y-4">
+                        {ord.items.map((item) => {
+                          const cd = item.custom_design;
+                          return (
+                            <div
+                              key={item.id}
+                              className="rounded-2xl border border-[#E4D9C8] bg-[#FBF8F3] p-4 space-y-4"
+                              data-testid="admin-custom-design-card"
                             >
-                              <Download className="w-3 h-3" /> Download Preview
-                            </button>
-                          )}
-                        </div>
+                              <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div>
+                                  <p className="font-bold text-sm text-[#141414]">
+                                    {item.product_name}
+                                  </p>
+                                  <p className="text-[#5C564E] mt-0.5">
+                                    Colour: <strong>{item.color_name}</strong> · Size:{' '}
+                                    <strong>{item.size}</strong> · Selected Size Price:{' '}
+                                    <strong>₹{item.unit_price.toLocaleString('en-IN')}</strong> ·
+                                    Quantity: <strong>{item.quantity}</strong> · Line Total:{' '}
+                                    <strong>₹{item.line_total.toLocaleString('en-IN')}</strong>
+                                  </p>
+                                </div>
+                                <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#141414] text-white px-3.5 py-1">
+                                  <span
+                                    className="w-2.5 h-2.5 rounded-full border border-white/40"
+                                    style={{ backgroundColor: item.color_hex }}
+                                  />
+                                  {item.color_name}
+                                </span>
+                              </div>
 
-                        {/* Back Uploaded & BG-Removed Cutout */}
-                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
-                              Back Print Artwork
-                            </p>
-                            {cd?.processed_back_url && (
-                              <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
-                                BG Removed
-                              </span>
-                            )}
-                          </div>
-                          <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
-                            {cd?.processed_back_url || cd?.original_back_url ? (
-                              <img
-                                src={cd.processed_back_url || cd.original_back_url || ''}
-                                alt="Back artwork"
-                                className="w-full h-full object-contain"
-                              />
-                            ) : (
-                              <span className="text-slate-400">None</span>
-                            )}
-                          </div>
-                          <div className="space-y-1.5">
-                            {cd?.processed_back_url && (
-                              <button
-                                type="button"
-                                data-testid="download-back-cutout"
-                                onClick={() =>
-                                  downloadArtwork(
-                                    cd.processed_back_url,
-                                    `${orderNumber}-back-bg-removed.png`
-                                  )
-                                }
-                                className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
-                              >
-                                <Download className="w-3 h-3" /> Download Cutout (No BG)
-                              </button>
-                            )}
-                            {cd?.original_back_url && (
-                              <button
-                                type="button"
-                                data-testid="download-back-original"
-                                onClick={() =>
-                                  downloadArtwork(
-                                    cd.original_back_url,
-                                    `${orderNumber}-back-original.png`
-                                  )
-                                }
-                                className="w-full py-2 rounded-full bg-[#141414] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#9E7E52]"
-                              >
-                                <Download className="w-3 h-3" /> Download Original
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs">
+                                {/* Front Uploaded & Cutout */}
+                                <div className="rounded-2xl bg-white border border-[#E4D9C8] p-3.5 space-y-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
+                                      Custom Front Artwork
+                                    </p>
+                                    {cd?.processed_front_url && (
+                                      <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
+                                        BG Removed
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
+                                    {cd?.processed_front_url || cd?.original_front_url ? (
+                                      <img
+                                        src={cd.processed_front_url || cd.original_front_url || ''}
+                                        alt="Front artwork"
+                                        className="w-full h-full object-contain"
+                                      />
+                                    ) : (
+                                      <span className="text-slate-400">None</span>
+                                    )}
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {cd?.processed_front_url && (
+                                      <button
+                                        type="button"
+                                        data-testid="download-front-cutout"
+                                        onClick={() =>
+                                          downloadArtwork(
+                                            cd.processed_front_url,
+                                            `${ord.order_number}-front-bg-removed.png`
+                                          )
+                                        }
+                                        className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
+                                      >
+                                        <Download className="w-3 h-3" /> Download Cutout (No BG)
+                                      </button>
+                                    )}
+                                    {cd?.original_front_url && (
+                                      <button
+                                        type="button"
+                                        data-testid="download-front-original"
+                                        onClick={() =>
+                                          downloadArtwork(
+                                            cd.original_front_url,
+                                            `${ord.order_number}-front-original.png`
+                                          )
+                                        }
+                                        className="w-full py-2 rounded-full bg-[#9E7E52] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#856840]"
+                                      >
+                                        <Download className="w-3 h-3" /> Download Original
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
 
-                        {/* Final Back Preview */}
-                        <div className="rounded-2xl border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
-                          <div className="space-y-2">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
-                              Final Back Preview
-                            </p>
-                            <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
-                              {cd?.final_back_preview_url ? (
-                                <img
-                                  src={cd.final_back_preview_url}
-                                  alt="Final back preview"
-                                  className="w-full h-full object-contain"
-                                />
-                              ) : (
-                                <span className="text-slate-400">None</span>
-                              )}
+                                {/* Final Front Design Preview */}
+                                <div className="rounded-2xl bg-white border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
+                                  <div className="space-y-2">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F]">
+                                      Final Front Preview
+                                    </p>
+                                    <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
+                                      {cd?.final_front_preview_url ? (
+                                        <img
+                                          src={cd.final_front_preview_url}
+                                          alt="Final front preview"
+                                          className="w-full h-full object-contain"
+                                        />
+                                      ) : (
+                                        <span className="text-slate-400">None</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {cd?.final_front_preview_url && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadArtwork(
+                                          cd.final_front_preview_url,
+                                          `${ord.order_number}-front-preview.png`
+                                        )
+                                      }
+                                      className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
+                                    >
+                                      <Download className="w-3 h-3" /> Download Preview
+                                    </button>
+                                  )}
+                                </div>
+
+                                {/* Back Uploaded & Cutout */}
+                                <div className="rounded-2xl bg-white border border-[#E4D9C8] p-3.5 space-y-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
+                                      Custom Back Artwork
+                                    </p>
+                                    {cd?.processed_back_url && (
+                                      <span className="px-2 py-0.5 rounded-full bg-[#E3F5EC] text-[#059669] text-[9px] font-bold uppercase">
+                                        BG Removed
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="aspect-square rounded-xl bg-[#F3ECE1] checkerboard-bg flex items-center justify-center overflow-hidden">
+                                    {cd?.processed_back_url || cd?.original_back_url ? (
+                                      <img
+                                        src={cd.processed_back_url || cd.original_back_url || ''}
+                                        alt="Back artwork"
+                                        className="w-full h-full object-contain"
+                                      />
+                                    ) : (
+                                      <span className="text-slate-400">None</span>
+                                    )}
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {cd?.processed_back_url && (
+                                      <button
+                                        type="button"
+                                        data-testid="download-back-cutout"
+                                        onClick={() =>
+                                          downloadArtwork(
+                                            cd.processed_back_url,
+                                            `${ord.order_number}-back-bg-removed.png`
+                                          )
+                                        }
+                                        className="w-full py-2 rounded-full bg-[#059669] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#047857]"
+                                      >
+                                        <Download className="w-3 h-3" /> Download Cutout (No BG)
+                                      </button>
+                                    )}
+                                    {cd?.original_back_url && (
+                                      <button
+                                        type="button"
+                                        data-testid="download-back-original"
+                                        onClick={() =>
+                                          downloadArtwork(
+                                            cd.original_back_url,
+                                            `${ord.order_number}-back-original.png`
+                                          )
+                                        }
+                                        className="w-full py-2 rounded-full bg-[#141414] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:bg-[#9E7E52]"
+                                      >
+                                        <Download className="w-3 h-3" /> Download Original
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Final Back Preview */}
+                                <div className="rounded-2xl bg-white border border-[#E4D9C8] p-3.5 space-y-2.5 flex flex-col justify-between">
+                                  <div className="space-y-2">
+                                    <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7C3AED]">
+                                      Final Back Preview
+                                    </p>
+                                    <div className="aspect-square rounded-xl bg-[#F3ECE1] flex items-center justify-center overflow-hidden">
+                                      {cd?.final_back_preview_url ? (
+                                        <img
+                                          src={cd.final_back_preview_url}
+                                          alt="Final back preview"
+                                          className="w-full h-full object-contain"
+                                        />
+                                      ) : (
+                                        <span className="text-slate-400">None</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {cd?.final_back_preview_url && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        downloadArtwork(
+                                          cd.final_back_preview_url,
+                                          `${ord.order_number}-back-preview.png`
+                                        )
+                                      }
+                                      className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
+                                    >
+                                      <Download className="w-3 h-3" /> Download Preview
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                          {cd?.final_back_preview_url && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                downloadArtwork(
-                                  cd.final_back_preview_url,
-                                  `${orderNumber}-back-preview.png`
-                                )
-                              }
-                              className="w-full py-2 rounded-full border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center justify-center gap-1 cursor-pointer hover:border-[#141414]"
-                            >
-                              <Download className="w-3 h-3" /> Download Preview
-                            </button>
-                          )}
-                        </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -2071,18 +2840,17 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 6. 3D STUDIO PRODUCTS, DELIVERY & WHATSAPP SETTINGS */}
+        {/* 7. DELIVERY ESTIMATE & WHATSAPP BUSINESS SETTINGS */}
         {activeTab === 'customizer' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                  3D Studio, Delivery & WhatsApp Settings
+                  Delivery Estimate & WhatsApp Settings
                 </h1>
                 <p className="text-xs text-[#5C564E] mt-1">
-                  Control which T-shirts appear in <code className="font-mono">/customize</code>,
-                  manage size-wise pricing, configure delivery estimation, and set your live WhatsApp
-                  contact button.
+                  Configure global delivery time estimation, custom print surcharge, and your live
+                  floating WhatsApp business number.
                 </p>
               </div>
               {settingsSavedToast && (
@@ -2090,179 +2858,6 @@ export function AdminDashboardPage() {
                   <Check className="w-4 h-4" /> Saved & Synced
                 </span>
               )}
-            </div>
-
-            {/* 3D Studio Product Management (Customization Enabled + Size-Wise Pricing Quick-Access) */}
-            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
-                    3D Studio Products ({adminProducts.filter((p) => p.is_customizable).length} Enabled)
-                  </h2>
-                  <p className="text-xs text-[#6B7280] mt-0.5">
-                    Only products enabled below appear inside the customer <code className="font-mono">/customize</code> 3D Studio.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('products');
-                    openNewProductForm();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add 3D Product
-                </button>
-              </div>
-
-              <div className="divide-y divide-[#E4D9C8] border border-[#E4D9C8] rounded-2xl overflow-hidden">
-                {adminProducts.map((p) => (
-                  <div
-                    key={p.id}
-                    className="p-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#FBF8F3]/60 hover:bg-white text-xs"
-                  >
-                    <div className="flex items-center gap-3 min-w-[220px]">
-                      <img
-                        src={p.images[0]?.url || '/images/hanging-plain-duo.jpg'}
-                        alt={p.name}
-                        className="w-10 h-12 rounded-lg object-cover border border-[#E4D9C8]"
-                      />
-                      <div>
-                        <p className="font-bold text-[#141414]">{p.name}</p>
-                        <p className="text-[11px] text-[#6B7280]">
-                          Base: ₹{(p.base_price ?? p.price).toLocaleString('en-IN')} · Sell: ₹
-                          {p.price.toLocaleString('en-IN')} · {p.weight_grams}g
-                        </p>
-                        {p.size_prices && Object.keys(p.size_prices).length > 0 && (
-                          <p className="text-[10px] font-semibold text-[#8C6B3F] mt-0.5">
-                            Size Prices:{' '}
-                            {Object.entries(p.size_prices)
-                              .map(([sz, pr]) => `${sz}=₹${pr}`)
-                              .join(' · ')}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        data-testid={`studio-toggle-${p.slug}`}
-                        onClick={() => saveProduct({ ...p, is_customizable: !p.is_customizable })}
-                        className={`px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer ${
-                          p.is_customizable
-                            ? 'bg-[#E3F5EC] text-[#059669]'
-                            : 'bg-[#F3ECE1] text-[#6B7280]'
-                        }`}
-                      >
-                        {p.is_customizable ? 'In 3D Studio' : 'Disabled in 3D'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveTab('products');
-                          openEditProductForm(p);
-                        }}
-                        className="px-3.5 py-1.5 rounded-full border border-[#DFD6C7] bg-white font-bold text-[10px] uppercase tracking-[0.12em] hover:border-[#141414] cursor-pointer"
-                      >
-                        Edit Size Prices & Stock
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Active Colours Allowed on /customize */}
-            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs">
-              <div>
-                <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
-                  Available Colours in /customize ({activeCustomizerColors.length} Active)
-                </h2>
-                <p className="text-xs text-[#6B7280] mt-0.5">
-                  Customers will ONLY see the colours enabled below inside the 3D Customizer.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-2.5">
-                {activeCustomizerColors.map((c) => (
-                  <div
-                    key={c.name}
-                    className="inline-flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full bg-[#F3ECE1] border border-[#DFD6C7] text-xs font-bold"
-                  >
-                    <span
-                      className="w-4 h-4 rounded-full border border-black/20"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <span>{c.name}</span>
-                    <button
-                      type="button"
-                      disabled={activeCustomizerColors.length <= 1}
-                      onClick={() => toggleCustomizerColor(c)}
-                      title="Remove from Customizer"
-                      className="p-1 rounded-full hover:bg-red-100 hover:text-red-600 cursor-pointer disabled:opacity-30"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              {/* Quick Toggle from Standard Palette */}
-              <div className="pt-2 border-t border-[#E4D9C8] space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B7280]">
-                  Quick Add from Palette
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {STANDARD_COLORS.map((c) => {
-                    const active = activeCustomizerColors.some(
-                      (ac) => ac.name.toLowerCase() === c.name.toLowerCase()
-                    );
-                    if (active) return null;
-                    return (
-                      <button
-                        key={c.name}
-                        type="button"
-                        onClick={() => toggleCustomizerColor(c)}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-dashed border-[#DFD6C7] text-xs font-semibold hover:border-[#A68555] cursor-pointer"
-                      >
-                        <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/20"
-                          style={{ backgroundColor: c.hex }}
-                        />
-                        + {c.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Add Any Custom Hex Colour */}
-              <form
-                onSubmit={addCustomCustomizerColor}
-                className="pt-3 border-t border-[#E4D9C8] flex flex-wrap items-center gap-3"
-              >
-                <input
-                  required
-                  value={customizerColorName}
-                  onChange={(e) => setCustomizerColorName(e.target.value)}
-                  placeholder="New colour name (e.g. Sage Olive)"
-                  className="rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2 text-xs w-60"
-                />
-                <input
-                  type="color"
-                  value={customizerColorHex}
-                  onChange={(e) => setCustomizerColorHex(e.target.value)}
-                  className="w-9 h-9 rounded-xl border border-[#DFD6C7] cursor-pointer"
-                />
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.14em] cursor-pointer"
-                >
-                  Add Customizer Colour
-                </button>
-              </form>
             </div>
 
             {/* Delivery Estimation, Custom Surcharge & WhatsApp Business Settings */}

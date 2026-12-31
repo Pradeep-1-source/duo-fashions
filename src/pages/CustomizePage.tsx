@@ -23,17 +23,11 @@ import { ColorOption, Product, SideArtwork } from '../types';
 export function CustomizePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { products, siteSettings } = useStore();
+  const { studioProducts, siteSettings } = useStore();
   const { addItem } = useCart();
 
-  // Only show admin-enabled customization products that are active & in stock
-  const customizableProducts = useMemo(
-    () =>
-      products.filter(
-        (p) => p.is_customizable && p.is_active !== false && Number(p.stock_quantity) > 0
-      ),
-    [products]
-  );
+  // Only show designs created & enabled inside Admin -> 3D Studio
+  const customizableProducts = studioProducts;
 
   const linkedSlug = searchParams.get('product');
 
@@ -62,22 +56,10 @@ export function CustomizePage() {
 
   const colorOptions: ColorOption[] = useMemo(() => {
     if (activeBaseProduct?.available_colors?.length) {
-      if (siteSettings.customizer_colors && siteSettings.customizer_colors.length > 0) {
-        const allowedNames = new Set(
-          siteSettings.customizer_colors.map((c) => c.name.toLowerCase())
-        );
-        const intersection = activeBaseProduct.available_colors.filter((c) =>
-          allowedNames.has(c.name.toLowerCase())
-        );
-        if (intersection.length > 0) return intersection;
-      }
       return activeBaseProduct.available_colors;
     }
-    if (siteSettings.customizer_colors && siteSettings.customizer_colors.length > 0) {
-      return siteSettings.customizer_colors;
-    }
     return STANDARD_COLORS;
-  }, [siteSettings.customizer_colors, activeBaseProduct]);
+  }, [activeBaseProduct]);
 
   const [selectedColor, setSelectedColor] = useState<ColorOption>(() => {
     const paramColor = searchParams.get('color');

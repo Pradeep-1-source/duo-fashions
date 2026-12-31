@@ -73,6 +73,7 @@ export interface Product {
   weight_grams: number;
   delivery_estimate?: string;
   fit: GarmentFit;
+  is_studio_only?: boolean;
   is_customizable: boolean;
   is_featured: boolean;
   is_trending: boolean;
