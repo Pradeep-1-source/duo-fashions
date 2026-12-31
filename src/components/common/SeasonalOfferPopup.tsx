@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { SeasonalOfferItem } from '../../types';
@@ -17,6 +17,7 @@ function getDismissStorageKey(offer: SeasonalOfferItem): string {
 }
 
 function isOfferDismissed(offer: SeasonalOfferItem): boolean {
+  if (offer.frequency === 'refresh') return false;
   try {
     const key = getDismissStorageKey(offer);
     if (offer.frequency === 'session') {
@@ -31,6 +32,7 @@ function isOfferDismissed(offer: SeasonalOfferItem): boolean {
 }
 
 function markOfferDismissed(offer: SeasonalOfferItem): void {
+  if (offer.frequency === 'refresh') return;
   try {
     const key = getDismissStorageKey(offer);
     if (offer.frequency === 'session') {
@@ -54,7 +56,9 @@ export function SeasonalOfferPopup({
   onClosePreview,
 }: SeasonalOfferPopupProps) {
   const { siteSettings } = useStore();
+  const location = useLocation();
   const [visibleOffer, setVisibleOffer] = useState<SeasonalOfferItem | null>(null);
+  const [closedInPageIds, setClosedInPageIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (previewOffer) {
@@ -63,9 +67,16 @@ export function SeasonalOfferPopup({
     }
 
     const activeOffer =
-      (siteSettings.seasonal_offers ?? []).find(
-        (offer) => isSeasonalOfferActive(offer) && !isOfferDismissed(offer)
-      ) ?? null;
+      (siteSettings.seasonal_offers ?? []).find((offer) => {
+        if (!isSeasonalOfferActive(offer)) return false;
+        const limitToHome =
+          offer.home_only !== undefined
+            ? offer.home_only
+            : offer.frequency === 'refresh';
+        if (limitToHome && location.pathname !== '/') return false;
+        if (closedInPageIds.includes(offer.id)) return false;
+        return !isOfferDismissed(offer);
+      }) ?? null;
 
     if (!activeOffer) {
       setVisibleOffer(null);
@@ -78,7 +89,7 @@ export function SeasonalOfferPopup({
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [previewOffer, siteSettings.seasonal_offers]);
+  }, [previewOffer, siteSettings.seasonal_offers, location.pathname, closedInPageIds]);
 
   const handleClose = () => {
     if (previewOffer && onClosePreview) {
@@ -87,6 +98,9 @@ export function SeasonalOfferPopup({
       return;
     }
     if (visibleOffer) {
+      setClosedInPageIds((prev) =>
+        prev.includes(visibleOffer.id) ? prev : [...prev, visibleOffer.id]
+      );
       markOfferDismissed(visibleOffer);
     }
     setVisibleOffer(null);

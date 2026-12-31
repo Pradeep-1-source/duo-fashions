@@ -270,6 +270,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (settingsRes.data) {
         const localExt = readLocal<Partial<SiteSettings>>(LOCAL_KEYS.SETTINGS_EXTENDED, {});
         const dbRow = settingsRes.data;
+
+        // If migration 004 columns aren't in Postgres yet, fetch shared cloud config from Supabase Storage
+        let cloudExt: Partial<SiteSettings> = {};
+        if (dbRow.seasonal_offers === undefined) {
+          try {
+            const { data: extFiles } = await supabase.storage
+              .from('product-images')
+              .list('storefront', {
+                limit: 1,
+                sortBy: { column: 'name', order: 'desc' },
+              });
+            const latestFile = extFiles?.find((f) => f.name.startsWith('ext-'));
+            if (latestFile) {
+              const { data: pub } = supabase.storage
+                .from('product-images')
+                .getPublicUrl(`storefront/${latestFile.name}`);
+              if (pub?.publicUrl) {
+                const resp = await fetch(`${pub.publicUrl}?t=${Date.now()}`);
+                if (resp.ok) {
+                  cloudExt = (await resp.json()) as Partial<SiteSettings>;
+                }
+              }
+            }
+          } catch {
+            // fallback gracefully
+          }
+        }
+
         const resolvedEmail =
           !dbRow.support_email || dbRow.support_email === 'atelier@duofashions.com'
             ? SEED_SITE_SETTINGS.support_email
@@ -281,17 +309,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setSiteSettings({
           ...SEED_SITE_SETTINGS,
           ...localExt,
+          ...cloudExt,
           ...dbRow,
           support_email: resolvedEmail,
           support_phone: resolvedPhone,
           customization_surcharge: Number(dbRow.customization_surcharge ?? 250),
           default_delivery_estimate:
             dbRow.default_delivery_estimate ||
+            cloudExt.default_delivery_estimate ||
+            localExt.default_delivery_estimate ||
             SEED_SITE_SETTINGS.default_delivery_estimate,
           whatsapp_number:
-            dbRow.whatsapp_number || SEED_SITE_SETTINGS.whatsapp_number,
+            dbRow.whatsapp_number ||
+            cloudExt.whatsapp_number ||
+            localExt.whatsapp_number ||
+            SEED_SITE_SETTINGS.whatsapp_number,
           whatsapp_message:
-            dbRow.whatsapp_message || SEED_SITE_SETTINGS.whatsapp_message,
+            dbRow.whatsapp_message ||
+            cloudExt.whatsapp_message ||
+            localExt.whatsapp_message ||
+            SEED_SITE_SETTINGS.whatsapp_message,
           customizer_colors: Array.isArray(dbRow.customizer_colors)
             ? dbRow.customizer_colors
             : SEED_SITE_SETTINGS.customizer_colors,
@@ -299,40 +336,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ((u) =>
               !u || u === '/images/size-chart-regular.svg'
                 ? SEED_SITE_SETTINGS.size_chart_regular_url
-                : u)(dbRow.size_chart_regular_url || localExt.size_chart_regular_url),
+                : u)(
+              dbRow.size_chart_regular_url ||
+                cloudExt.size_chart_regular_url ||
+                localExt.size_chart_regular_url
+            ),
           size_chart_oversized_url:
             ((u) =>
               !u || u === '/images/size-chart-oversized.svg'
                 ? SEED_SITE_SETTINGS.size_chart_oversized_url
-                : u)(dbRow.size_chart_oversized_url || localExt.size_chart_oversized_url),
+                : u)(
+              dbRow.size_chart_oversized_url ||
+                cloudExt.size_chart_oversized_url ||
+                localExt.size_chart_oversized_url
+            ),
           trust_bar_enabled:
             typeof dbRow.trust_bar_enabled === 'boolean'
               ? dbRow.trust_bar_enabled
-              : typeof localExt.trust_bar_enabled === 'boolean'
-                ? localExt.trust_bar_enabled
-                : SEED_SITE_SETTINGS.trust_bar_enabled,
+              : typeof cloudExt.trust_bar_enabled === 'boolean'
+                ? cloudExt.trust_bar_enabled
+                : typeof localExt.trust_bar_enabled === 'boolean'
+                  ? localExt.trust_bar_enabled
+                  : SEED_SITE_SETTINGS.trust_bar_enabled,
           trust_labels: Array.isArray(dbRow.trust_labels)
             ? dbRow.trust_labels
-            : Array.isArray(localExt.trust_labels)
-              ? localExt.trust_labels
-              : SEED_SITE_SETTINGS.trust_labels,
+            : Array.isArray(cloudExt.trust_labels)
+              ? cloudExt.trust_labels
+              : Array.isArray(localExt.trust_labels)
+                ? localExt.trust_labels
+                : SEED_SITE_SETTINGS.trust_labels,
           brand_experience:
             dbRow.brand_experience && typeof dbRow.brand_experience === 'object'
               ? { ...SEED_SITE_SETTINGS.brand_experience!, ...dbRow.brand_experience }
-              : localExt.brand_experience ?? SEED_SITE_SETTINGS.brand_experience,
+              : cloudExt.brand_experience ??
+                localExt.brand_experience ??
+                SEED_SITE_SETTINGS.brand_experience,
           seasonal_offers: Array.isArray(dbRow.seasonal_offers)
             ? dbRow.seasonal_offers
-            : Array.isArray(localExt.seasonal_offers)
-              ? localExt.seasonal_offers
-              : SEED_SITE_SETTINGS.seasonal_offers,
+            : Array.isArray(cloudExt.seasonal_offers)
+              ? cloudExt.seasonal_offers
+              : Array.isArray(localExt.seasonal_offers)
+                ? localExt.seasonal_offers
+                : SEED_SITE_SETTINGS.seasonal_offers,
           recent_purchase_enabled:
             typeof dbRow.recent_purchase_enabled === 'boolean'
               ? dbRow.recent_purchase_enabled
-              : typeof localExt.recent_purchase_enabled === 'boolean'
-                ? localExt.recent_purchase_enabled
-                : SEED_SITE_SETTINGS.recent_purchase_enabled,
+              : typeof cloudExt.recent_purchase_enabled === 'boolean'
+                ? cloudExt.recent_purchase_enabled
+                : typeof localExt.recent_purchase_enabled === 'boolean'
+                  ? localExt.recent_purchase_enabled
+                  : SEED_SITE_SETTINGS.recent_purchase_enabled,
           recent_purchase_interval_seconds: Number(
             dbRow.recent_purchase_interval_seconds ??
+              cloudExt.recent_purchase_interval_seconds ??
               localExt.recent_purchase_interval_seconds ??
               SEED_SITE_SETTINGS.recent_purchase_interval_seconds
           ),
@@ -842,9 +898,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateSiteSettings = async (settings: SiteSettings) => {
-    setSiteSettings(settings);
-    writeLocal(LOCAL_KEYS.SETTINGS, settings);
-    writeLocal(LOCAL_KEYS.SETTINGS_EXTENDED, {
+    const extPayload = {
+      default_delivery_estimate: settings.default_delivery_estimate,
+      whatsapp_number: settings.whatsapp_number,
+      whatsapp_message: settings.whatsapp_message,
       size_chart_regular_url: settings.size_chart_regular_url,
       size_chart_oversized_url: settings.size_chart_oversized_url,
       trust_bar_enabled: settings.trust_bar_enabled,
@@ -853,7 +910,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       seasonal_offers: settings.seasonal_offers,
       recent_purchase_enabled: settings.recent_purchase_enabled,
       recent_purchase_interval_seconds: settings.recent_purchase_interval_seconds,
-    });
+    };
+
+    setSiteSettings(settings);
+    writeLocal(LOCAL_KEYS.SETTINGS, settings);
+    writeLocal(LOCAL_KEYS.SETTINGS_EXTENDED, extPayload);
 
     const supabase = getSupabaseClient();
     if (supabase && settings.id) {
@@ -868,6 +929,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (!isSchemaMismatch) {
           throw new Error(error.message || 'Unable to save site settings.');
+        }
+
+        // Persist extended storefront settings (offers, size charts, experience, trust bar) to public Supabase Storage so ALL users see them immediately
+        try {
+          const { data: existingFiles } = await supabase.storage
+            .from('product-images')
+            .list('storefront', { limit: 20 });
+          const oldPaths = (existingFiles ?? [])
+            .filter((f) => f.name.startsWith('ext-'))
+            .map((f) => `storefront/${f.name}`);
+          if (oldPaths.length > 0) {
+            await supabase.storage.from('product-images').remove(oldPaths);
+          }
+          const jsonBlob = new Blob([JSON.stringify(extPayload)], {
+            type: 'application/json',
+          });
+          await supabase.storage
+            .from('product-images')
+            .upload(`storefront/ext-${Date.now()}.json`, jsonBlob, {
+              contentType: 'application/json',
+            });
+        } catch {
+          // storage fallback best-effort
         }
 
         // Retry with 003 columns, then strictly 001 columns so pre-migration schemas never crash

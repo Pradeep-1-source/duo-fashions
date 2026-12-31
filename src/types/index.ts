@@ -271,7 +271,7 @@ export interface BrandExperienceConfig {
 }
 
 export type SeasonalOfferStatus = 'draft' | 'published' | 'inactive';
-export type SeasonalOfferFrequency = 'session' | 'day';
+export type SeasonalOfferFrequency = 'refresh' | 'session' | 'day';
 
 export interface SeasonalOfferItem {
   id: string;
@@ -285,6 +285,7 @@ export interface SeasonalOfferItem {
   end_date: string;
   delay_seconds: number;
   frequency: SeasonalOfferFrequency;
+  home_only?: boolean;
   status: SeasonalOfferStatus;
 }
 

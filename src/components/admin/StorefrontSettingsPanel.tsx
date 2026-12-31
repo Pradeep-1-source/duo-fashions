@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -54,6 +54,22 @@ export function StorefrontSettingsPanel() {
 
   // New / Editing Seasonal Offer state
   const [editingOffer, setEditingOffer] = useState<SeasonalOfferItem | null>(null);
+  const syncedOnceRef = useRef(false);
+
+  // Sync any local pre-deploy Admin settings (e.g. seasonal offers or size charts) to cloud automatically
+  useEffect(() => {
+    if (syncedOnceRef.current || !siteSettings.id) return;
+    const hasLocalOffers = (siteSettings.seasonal_offers?.length ?? 0) > 0;
+    const hasCustomCharts =
+      (siteSettings.size_chart_oversized_url &&
+        !siteSettings.size_chart_oversized_url.endsWith('size-chart-duo.jpg')) ||
+      (siteSettings.size_chart_regular_url &&
+        !siteSettings.size_chart_regular_url.endsWith('size-chart-duo.jpg'));
+    if (hasLocalOffers || hasCustomCharts) {
+      syncedOnceRef.current = true;
+      updateSiteSettings(siteSettings).catch(() => {});
+    }
+  }, [siteSettings, updateSiteSettings]);
 
   const flashSaved = () => {
     setSavedBanner(true);
@@ -150,7 +166,8 @@ export function StorefrontSettingsPanel() {
       start_date: today,
       end_date: nextMonth,
       delay_seconds: 2,
-      frequency: 'session',
+      frequency: 'refresh',
+      home_only: true,
       status: 'draft',
     });
   };
@@ -775,17 +792,38 @@ export function StorefrontSettingsPanel() {
                 <span className="font-semibold text-[#5C564E]">Display Frequency</span>
                 <select
                   value={editingOffer.frequency}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextFreq = e.target.value as 'refresh' | 'session' | 'day';
                     setEditingOffer({
                       ...editingOffer,
-                      frequency: e.target.value as 'session' | 'day',
-                    })
-                  }
+                      frequency: nextFreq,
+                      home_only:
+                        editingOffer.home_only ?? (nextFreq === 'refresh'),
+                    });
+                  }}
                   className="w-full rounded-xl border border-[#DFD6C7] bg-white px-3 py-2 text-xs"
                 >
+                  <option value="refresh">Every Page Refresh (All Visitors)</option>
                   <option value="session">Once per Session</option>
                   <option value="day">Once per Day</option>
                 </select>
+              </label>
+
+              <label className="sm:col-span-2 inline-flex items-center gap-2 font-semibold text-[#5C564E] cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={
+                    editingOffer.home_only ?? editingOffer.frequency === 'refresh'
+                  }
+                  onChange={(e) =>
+                    setEditingOffer({
+                      ...editingOffer,
+                      home_only: e.target.checked,
+                    })
+                  }
+                  className="w-4 h-4 accent-[#9E7E52]"
+                />
+                Show on Home screen only (/)
               </label>
 
               <div className="sm:col-span-2 flex flex-wrap items-center gap-4">
@@ -884,9 +922,33 @@ export function StorefrontSettingsPanel() {
                               : offer.status}
                         </span>
                         <span className="text-[10px] uppercase tracking-[0.12em] text-[#8C6B3F] font-bold">
-                          {offer.frequency === 'session' ? '1x / Session' : '1x / Day'} ·{' '}
+                          {offer.frequency === 'refresh'
+                            ? 'Every Refresh'
+                            : offer.frequency === 'session'
+                              ? '1x / Session'
+                              : '1x / Day'}
+                          {(offer.home_only ?? offer.frequency === 'refresh') ? ' · Home' : ''} ·{' '}
                           {offer.delay_seconds}s Delay
                         </span>
+                        {offer.frequency !== 'refresh' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextOffers = seasonalOffers.map((o) =>
+                                o.id === offer.id
+                                  ? { ...o, frequency: 'refresh' as const, home_only: true }
+                                  : o
+                              );
+                              commitSettings({
+                                ...siteSettings,
+                                seasonal_offers: nextOffers,
+                              });
+                            }}
+                            className="px-2 py-0.5 rounded-full bg-[#141414] text-white text-[10px] font-bold hover:bg-[#9E7E52] cursor-pointer"
+                          >
+                            Set Every Home Refresh
+                          </button>
+                        )}
                       </div>
                       <p className="font-bold text-sm mt-1 truncate">{offer.title}</p>
                       <p className="text-[11px] text-[#5C564E] mt-0.5">
