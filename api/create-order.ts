@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
+import Razorpay from 'razorpay';
 import crypto from 'node:crypto';
 
 interface ShippingRuleRow {
@@ -197,13 +198,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .maybeSingle();
 
     if (existingOrder) {
+      const existingAmountPaise = Math.round(Number(existingOrder.grand_total) * 100);
       return res.status(200).json({
+        order_id: existingOrder.razorpay_order_id,
+        amount: existingAmountPaise,
+        currency: 'INR',
         orderId: existingOrder.id,
         orderNumber: existingOrder.order_number,
         priceConfirmationRequired: existingOrder.price_confirmation_required,
         razorpayOrderId: existingOrder.razorpay_order_id,
-        amountPaise: Math.round(Number(existingOrder.grand_total) * 100),
-        currency: 'INR',
+        amountPaise: existingAmountPaise,
         keyId: rzpKeyId,
         subtotal: Number(existingOrder.subtotal),
         totalWeightGrams: Number(existingOrder.total_weight_grams),
@@ -288,6 +292,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const grandTotal = Math.round((subtotal + shippingCharge) * 100) / 100;
     const amountPaise = Math.round(grandTotal * 100);
 
+    if (!isPriceConfirmation && amountPaise < 100) {
+      return res.status(400).json({
+        error: 'Minimum order amount for online payment is ₹1 (100 paise).',
+      });
+    }
+
     const orderNumber = `DF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto
       .randomBytes(2)
       .toString('hex')
@@ -297,14 +307,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     let rzpPayload: unknown = null;
 
     if (!isPriceConfirmation) {
-      const authHeader = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
-      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${authHeader}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      try {
+        const razorpay = new Razorpay({
+          key_id: rzpKeyId!,
+          key_secret: rzpKeySecret!,
+        });
+        const rzpOrder = await razorpay.orders.create({
           amount: amountPaise,
           currency: 'INR',
           receipt: orderNumber,
@@ -314,17 +322,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             city: customer.city,
             total_weight_grams: String(totalWeightGrams),
           },
-        }),
-      });
-
-      const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
-      if (!rzpRes.ok || !rzpData.id) {
-        return res.status(502).json({
-          error: rzpData.error?.description ?? 'Failed to create Razorpay order',
         });
+        rzpOrderId = rzpOrder.id;
+        rzpPayload = rzpOrder;
+      } catch (rzpErr: any) {
+        const statusCode = Number(rzpErr?.statusCode ?? 0);
+        const errDesc =
+          rzpErr?.error?.description ||
+          rzpErr?.message ||
+          'Failed to create Razorpay order.';
+        if (statusCode === 401 || /auth/i.test(errDesc)) {
+          return res.status(401).json({ error: errDesc });
+        }
+        return res.status(500).json({ error: errDesc });
       }
-      rzpOrderId = rzpData.id;
-      rzpPayload = rzpData;
     }
 
     const combinedAddress =
@@ -410,12 +421,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     return res.status(200).json({
+      order_id: rzpOrderId ?? undefined,
+      amount: amountPaise,
+      currency: 'INR',
       orderId: orderRow.id,
       orderNumber,
       priceConfirmationRequired: isPriceConfirmation,
       razorpayOrderId: rzpOrderId ?? undefined,
       amountPaise,
-      currency: 'INR',
       keyId: rzpKeyId,
       subtotal,
       totalWeightGrams,

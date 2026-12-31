@@ -19,6 +19,7 @@ import {
   createServerOrder,
   verifyServerPayment,
 } from '../lib/checkoutService';
+import { ensureRazorpayLoaded } from '../lib/razorpayClient';
 import {
   isValidIndianMobile,
   lookupIndianPincode,
@@ -316,12 +317,14 @@ export function CheckoutPage() {
             return;
           }
 
-          if (!window.Razorpay || !orderSession.razorpayOrderId || !orderSession.keyId) {
+          const rzpReady = await ensureRazorpayLoaded();
+          const activeKey = orderSession.keyId || rzpEnvKey;
+          if (!rzpReady || !window.Razorpay || !orderSession.razorpayOrderId || !activeKey) {
             throw new Error('Razorpay SDK failed to initialize. Please refresh and try again.');
           }
 
           const rzp = new window.Razorpay({
-            key: orderSession.keyId,
+            key: activeKey,
             amount: orderSession.amountPaise,
             currency: orderSession.currency,
             name: 'DUO FASHIONS',
@@ -358,6 +361,7 @@ export function CheckoutPage() {
             },
             modal: {
               ondismiss: () => {
+                setErrorMsg('Payment modal was closed before completion. You can retry anytime.');
                 setSubmitting(false);
               },
             },

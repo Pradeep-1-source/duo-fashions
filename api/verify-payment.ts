@@ -22,13 +22,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       razorpay_payment_id,
       razorpay_signature,
     } = req.body as {
-      orderId: string;
+      orderId?: string;
       razorpay_order_id: string;
       razorpay_payment_id: string;
       razorpay_signature: string;
     };
 
-    if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return res.status(400).json({ error: 'Missing payment verification parameters' });
     }
 
@@ -38,17 +38,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .update(`${razorpay_order_id}|${razorpay_payment_id}`)
       .digest('hex');
 
+    const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+    const receivedBuf = Buffer.from(String(razorpay_signature), 'utf8');
     const isValid =
-      expectedSignature.length === razorpay_signature.length &&
-      crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(razorpay_signature));
+      expectedBuf.length === receivedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, receivedBuf);
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     if (!isValid) {
-      await supabase
-        .from('orders')
-        .update({ payment_status: 'failed' })
-        .eq('id', orderId);
+      if (orderId) {
+        await supabase
+          .from('orders')
+          .update({ payment_status: 'failed' })
+          .eq('id', orderId);
+      } else {
+        await supabase
+          .from('orders')
+          .update({ payment_status: 'failed' })
+          .eq('razorpay_order_id', razorpay_order_id);
+      }
 
       await supabase
         .from('payment_transactions')
@@ -62,17 +71,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ verified: false, error: 'Invalid payment signature' });
     }
 
-    const { data: updatedOrder, error: updateErr } = await supabase
+    const orderQuery = supabase
       .from('orders')
       .update({
         payment_status: 'paid',
         order_status: 'confirmed',
         razorpay_payment_id,
       })
-      .eq('id', orderId)
-      .eq('razorpay_order_id', razorpay_order_id)
-      .select()
-      .single();
+      .eq('razorpay_order_id', razorpay_order_id);
+
+    const { data: updatedOrder, error: updateErr } = orderId
+      ? await orderQuery.eq('id', orderId).select().single()
+      : await orderQuery.select().single();
 
     if (updateErr) throw updateErr;
 

@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient } from '@supabase/supabase-js';
+import Razorpay from 'razorpay';
 
 /**
  * Initiates a Razorpay online payment order ONLY for an Admin-approved custom design order
@@ -50,29 +51,33 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const finalAmount = Number(ord.approved_final_price ?? ord.grand_total);
     const amountPaise = Math.round(finalAmount * 100);
-    if (amountPaise <= 0) {
-      return res.status(400).json({ error: 'Invalid approved final amount.' });
+    if (amountPaise < 100) {
+      return res.status(400).json({
+        error: 'Invalid approved final amount. Minimum amount is 100 paise (₹1).',
+      });
     }
 
-    const authHeader = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
+    let rzpData: { id: string; [key: string]: unknown };
+    try {
+      const razorpay = new Razorpay({
+        key_id: rzpKeyId,
+        key_secret: rzpKeySecret,
+      });
+      rzpData = (await razorpay.orders.create({
         amount: amountPaise,
         currency: 'INR',
         receipt: `${ord.order_number}-FINAL`,
-      }),
-    });
-
-    const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
-    if (!rzpRes.ok || !rzpData.id) {
-      return res.status(502).json({
-        error: rzpData.error?.description ?? 'Failed to create Razorpay order.',
-      });
+      })) as unknown as { id: string; [key: string]: unknown };
+    } catch (rzpErr: any) {
+      const statusCode = Number(rzpErr?.statusCode ?? 0);
+      const errDesc =
+        rzpErr?.error?.description ||
+        rzpErr?.message ||
+        'Failed to create Razorpay order.';
+      if (statusCode === 401 || /auth/i.test(errDesc)) {
+        return res.status(401).json({ error: errDesc });
+      }
+      return res.status(500).json({ error: errDesc });
     }
 
     await supabase
@@ -94,6 +99,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     return res.status(200).json({
+      order_id: rzpData.id,
+      amount: amountPaise,
       orderId: ord.id,
       orderNumber: ord.order_number,
       razorpayOrderId: rzpData.id,

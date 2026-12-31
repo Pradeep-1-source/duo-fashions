@@ -5,6 +5,7 @@ import {
   createApprovedOrderPaymentSession,
   verifyServerPayment,
 } from '../lib/checkoutService';
+import { ensureRazorpayLoaded } from '../lib/razorpayClient';
 
 export function PayOrderPage() {
   const { orderNumber } = useParams();
@@ -18,12 +19,15 @@ export function PayOrderPage() {
     setErrorMsg(null);
     try {
       const session = await createApprovedOrderPaymentSession(orderNumber);
-      if (!window.Razorpay) {
+      const rzpReady = await ensureRazorpayLoaded();
+      const activeKey =
+        session.keyId || (import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined);
+      if (!rzpReady || !window.Razorpay || !activeKey) {
         throw new Error('Razorpay payment SDK is unavailable. Please refresh.');
       }
 
       const rzp = new window.Razorpay({
-        key: session.keyId,
+        key: activeKey,
         amount: session.amountPaise,
         currency: session.currency,
         name: 'DUO FASHIONS',
@@ -58,8 +62,15 @@ export function PayOrderPage() {
           }
         },
         modal: {
-          ondismiss: () => setLoading(false),
+          ondismiss: () => {
+            setErrorMsg('Payment modal was closed before completion. You can retry anytime.');
+            setLoading(false);
+          },
         },
+      });
+      rzp.on('payment.failed', (resp: any) => {
+        setErrorMsg(resp?.error?.description || 'Payment failed in Razorpay.');
+        setLoading(false);
       });
       rzp.open();
     } catch (err) {
