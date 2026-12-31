@@ -14,8 +14,8 @@ export function SizeChartModal({
   open,
   onClose,
   initialFit = 'oversized',
-  regularChartUrl = '/images/size-chart-regular.svg',
-  oversizedChartUrl = '/images/size-chart-oversized.svg',
+  regularChartUrl = '/images/size-chart-duo.jpg',
+  oversizedChartUrl = '/images/size-chart-duo.jpg',
 }: SizeChartModalProps) {
   const [selectedFit, setSelectedFit] = useState<GarmentFit>(initialFit);
   const [zoom, setZoom] = useState<number>(1);
@@ -40,8 +40,8 @@ export function SizeChartModal({
 
   const activeImageUrl =
     selectedFit === 'oversized'
-      ? oversizedChartUrl || regularChartUrl || '/images/size-chart-oversized.svg'
-      : regularChartUrl || oversizedChartUrl || '/images/size-chart-regular.svg';
+      ? oversizedChartUrl || regularChartUrl || '/images/size-chart-duo.jpg'
+      : regularChartUrl || oversizedChartUrl || '/images/size-chart-duo.jpg';
 
   const hasBothCharts =
     Boolean(regularChartUrl?.trim()) &&
@@ -72,7 +72,9 @@ export function SizeChartModal({
                 DUO FASHIONS · Fit Guide
               </p>
               <h2 className="font-display text-sm sm:text-base font-bold uppercase tracking-tight">
-                {selectedFit === 'oversized' ? 'Oversized Fit' : 'Regular Fit'} Size Chart
+                {hasBothCharts
+                  ? `${selectedFit === 'oversized' ? 'Oversized Fit' : 'Regular Fit'} Size Chart`
+                  : 'Regular & Oversized Size Chart'}
               </h2>
             </div>
           </div>

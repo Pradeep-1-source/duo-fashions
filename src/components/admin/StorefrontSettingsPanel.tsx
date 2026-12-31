@@ -62,8 +62,18 @@ export function StorefrontSettingsPanel() {
 
   const commitSettings = async (next: typeof siteSettings) => {
     setUploadError(null);
-    await updateSiteSettings(next);
-    flashSaved();
+    try {
+      await updateSiteSettings(next);
+      flashSaved();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Unable to save settings to Supabase.';
+      setUploadError(msg);
+    }
   };
 
   const handleImageUpload = async (
@@ -79,9 +89,13 @@ export function StorefrontSettingsPanel() {
       await onSuccessUrl(publicUrl);
       flashSaved();
     } catch (err) {
-      setUploadError(
-        err instanceof Error ? err.message : 'Unable to upload asset. Check Supabase Storage permissions.'
-      );
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Unable to upload asset. Check Supabase Storage permissions.';
+      setUploadError(msg);
     } finally {
       setUploadingKey(null);
     }
@@ -215,16 +229,16 @@ export function StorefrontSettingsPanel() {
                 title: 'Oversized Fit Size Chart',
                 value:
                   siteSettings.size_chart_oversized_url ||
-                  '/images/size-chart-oversized.svg',
-                defaultUrl: '/images/size-chart-oversized.svg',
+                  '/images/size-chart-duo.jpg',
+                defaultUrl: '/images/size-chart-duo.jpg',
                 field: 'size_chart_oversized_url' as const,
               },
               {
                 key: 'regular',
                 title: 'Regular Fit Size Chart',
                 value:
-                  siteSettings.size_chart_regular_url || '/images/size-chart-regular.svg',
-                defaultUrl: '/images/size-chart-regular.svg',
+                  siteSettings.size_chart_regular_url || '/images/size-chart-duo.jpg',
+                defaultUrl: '/images/size-chart-duo.jpg',
                 field: 'size_chart_regular_url' as const,
               },
             ] as const

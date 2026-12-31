@@ -181,8 +181,8 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     { name: 'Vintage Charcoal', hex: '#37383C' },
     { name: 'Coral Ember', hex: '#E85D3F' },
   ],
-  size_chart_regular_url: '/images/size-chart-regular.svg',
-  size_chart_oversized_url: '/images/size-chart-oversized.svg',
+  size_chart_regular_url: '/images/size-chart-duo.jpg',
+  size_chart_oversized_url: '/images/size-chart-duo.jpg',
   trust_bar_enabled: true,
   trust_labels: [
     { id: 'trust-1', label: 'Trusted Quality', icon: 'shield', enabled: true, order: 1 },

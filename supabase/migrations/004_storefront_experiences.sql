@@ -3,8 +3,11 @@
 -- Seasonal Offer Popups, Recent Paid-Order City Feed (No PII), & Support Email Update
 
 alter table public.site_settings
-  add column if not exists size_chart_regular_url text default '/images/size-chart-regular.svg',
-  add column if not exists size_chart_oversized_url text default '/images/size-chart-oversized.svg',
+  add column if not exists default_delivery_estimate text default '5–8 Business Days',
+  add column if not exists whatsapp_number text default '8220620121',
+  add column if not exists whatsapp_message text default 'Hello DUO FASHIONS, I need help with your T-shirt products and customization.',
+  add column if not exists size_chart_regular_url text default '/images/size-chart-duo.jpg',
+  add column if not exists size_chart_oversized_url text default '/images/size-chart-duo.jpg',
   add column if not exists trust_bar_enabled boolean not null default true,
   add column if not exists trust_labels jsonb not null default '[
     {"id":"trust-1","label":"Trusted Quality","icon":"shield","enabled":true,"order":1},

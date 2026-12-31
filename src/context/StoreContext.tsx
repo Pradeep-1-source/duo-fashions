@@ -291,13 +291,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ? dbRow.customizer_colors
             : SEED_SITE_SETTINGS.customizer_colors,
           size_chart_regular_url:
-            dbRow.size_chart_regular_url ||
-            localExt.size_chart_regular_url ||
-            SEED_SITE_SETTINGS.size_chart_regular_url,
+            ((u) =>
+              !u || u === '/images/size-chart-regular.svg'
+                ? SEED_SITE_SETTINGS.size_chart_regular_url
+                : u)(dbRow.size_chart_regular_url || localExt.size_chart_regular_url),
           size_chart_oversized_url:
-            dbRow.size_chart_oversized_url ||
-            localExt.size_chart_oversized_url ||
-            SEED_SITE_SETTINGS.size_chart_oversized_url,
+            ((u) =>
+              !u || u === '/images/size-chart-oversized.svg'
+                ? SEED_SITE_SETTINGS.size_chart_oversized_url
+                : u)(dbRow.size_chart_oversized_url || localExt.size_chart_oversized_url),
           trust_bar_enabled:
             typeof dbRow.trust_bar_enabled === 'boolean'
               ? dbRow.trust_bar_enabled
@@ -817,7 +819,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (supabase) {
       const { error: uploadErr } = await supabase.storage
         .from('product-images')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file);
       if (uploadErr) {
         throw new Error(uploadErr.message || 'Failed to upload asset to Supabase Storage.');
       }
@@ -855,8 +857,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         .update(settings)
         .eq('id', settings.id);
       if (error) {
-        // Fallback if migration 004 columns are not yet applied in Postgres: update core columns cleanly
-        const corePatch = {
+        const msg = String(error.message || '');
+        const isSchemaMismatch =
+          error.code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache');
+
+        if (!isSchemaMismatch) {
+          throw new Error(error.message || 'Unable to save site settings.');
+        }
+
+        // Retry with 003 columns, then strictly 001 columns so pre-migration schemas never crash
+        const patch003 = {
           brand_name: settings.brand_name,
           support_email: settings.support_email,
           support_phone: settings.support_phone,
@@ -869,11 +879,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           whatsapp_message: settings.whatsapp_message,
           customizer_colors: settings.customizer_colors,
         };
-        const { error: coreErr } = await supabase
+        const { error: err003 } = await supabase
           .from('site_settings')
-          .update(corePatch)
+          .update(patch003)
           .eq('id', settings.id);
-        if (coreErr) throw coreErr;
+
+        if (err003) {
+          const patch001 = {
+            brand_name: settings.brand_name,
+            support_email: settings.support_email,
+            support_phone: settings.support_phone,
+            customization_surcharge: settings.customization_surcharge,
+            free_shipping_threshold: settings.free_shipping_threshold,
+            currency_symbol: settings.currency_symbol,
+            announcement_text: settings.announcement_text,
+            customizer_colors: settings.customizer_colors,
+          };
+          const { error: err001 } = await supabase
+            .from('site_settings')
+            .update(patch001)
+            .eq('id', settings.id);
+          if (err001) {
+            throw new Error(err001.message || 'Unable to save site settings.');
+          }
+        }
       }
       await refreshCatalog();
     }
