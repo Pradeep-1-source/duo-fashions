@@ -274,11 +274,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           !dbRow.support_email || dbRow.support_email === 'atelier@duofashions.com'
             ? SEED_SITE_SETTINGS.support_email
             : dbRow.support_email;
+        const resolvedPhone =
+          !dbRow.support_phone || dbRow.support_phone === '+91 98765 43210'
+            ? SEED_SITE_SETTINGS.support_phone
+            : dbRow.support_phone;
         setSiteSettings({
           ...SEED_SITE_SETTINGS,
           ...localExt,
           ...dbRow,
           support_email: resolvedEmail,
+          support_phone: resolvedPhone,
           customization_surcharge: Number(dbRow.customization_surcharge ?? 250),
           default_delivery_estimate:
             dbRow.default_delivery_estimate ||

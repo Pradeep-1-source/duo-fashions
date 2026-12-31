@@ -35,12 +35,18 @@ alter table public.site_settings
   add column if not exists recent_purchase_enabled boolean not null default true,
   add column if not exists recent_purchase_interval_seconds integer not null default 12;
 
--- Update public contact email across existing site_settings rows (never alters Auth login email)
+-- Update public contact email & phone across existing site_settings rows (never alters Auth login email)
 update public.site_settings
 set support_email = 'duofashion2410@gmail.com'
 where support_email is null
    or support_email = ''
    or support_email = 'atelier@duofashions.com';
+
+update public.site_settings
+set support_phone = '+91 82206 20121'
+where support_phone is null
+   or support_phone = ''
+   or support_phone = '+91 98765 43210';
 
 -- Anonymized public RPC returning ONLY city + item name + created_at for genuine paid orders
 create or replace function public.get_recent_purchase_cities(limit_count integer default 10)

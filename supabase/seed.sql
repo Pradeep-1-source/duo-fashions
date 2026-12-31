@@ -41,7 +41,7 @@ insert into public.site_settings (
 select
   'DUO FASHIONS',
   'duofashion2410@gmail.com',
-  '+91 98765 43210',
+  '+91 82206 20121',
   250,
   '₹',
   'NEW STREETWEAR DROP LIVE · DESIGN YOUR OWN TEE IN OUR 3D STUDIO'

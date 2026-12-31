@@ -214,7 +214,7 @@ create table if not exists public.site_settings (
   id uuid primary key default gen_random_uuid(),
   brand_name text not null default 'DUO FASHIONS',
   support_email text not null default 'duofashion2410@gmail.com',
-  support_phone text not null default '+91 98765 43210',
+  support_phone text not null default '+91 82206 20121',
   customization_surcharge numeric(10, 2) not null default 250,
   free_shipping_threshold numeric(10, 2),
   currency_symbol text not null default '₹',

@@ -46,7 +46,14 @@ export function Footer() {
                 {siteSettings.support_email}
               </a>
             </p>
-            <p>{siteSettings.support_phone}</p>
+            <p>
+              <a
+                href={`tel:${siteSettings.support_phone.replace(/\s+/g, '')}`}
+                className="hover:text-[#D2BA96] transition-colors"
+              >
+                {siteSettings.support_phone}
+              </a>
+            </p>
           </div>
         </div>
 
