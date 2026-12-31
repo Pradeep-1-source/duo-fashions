@@ -48,6 +48,93 @@ function normalizeCity(v?: string | null): string {
   return c;
 }
 
+const DEFAULT_REGIONAL_SHIPPING_RULES: ShippingRuleRow[] = [
+  {
+    id: 'default-tn-1',
+    name: 'Tamil Nadu (0–1 KG)',
+    region_type: 'state',
+    state_name: 'Tamil Nadu',
+    city_name: null,
+    min_weight_grams: 0,
+    max_weight_grams: 1000,
+    base_charge: 60,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 1,
+  },
+  {
+    id: 'default-tn-2',
+    name: 'Tamil Nadu (1001g–2000g)',
+    region_type: 'state',
+    state_name: 'Tamil Nadu',
+    city_name: null,
+    min_weight_grams: 1001,
+    max_weight_grams: 2000,
+    base_charge: 120,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 2,
+  },
+  {
+    id: 'default-kl-1',
+    name: 'Kerala (0–1 KG)',
+    region_type: 'state',
+    state_name: 'Kerala',
+    city_name: null,
+    min_weight_grams: 0,
+    max_weight_grams: 1000,
+    base_charge: 90,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 3,
+  },
+  {
+    id: 'default-ka-1',
+    name: 'Karnataka / Bangalore (0–1 KG)',
+    region_type: 'state',
+    state_name: 'Karnataka',
+    city_name: null,
+    min_weight_grams: 0,
+    max_weight_grams: 1000,
+    base_charge: 90,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 4,
+  },
+  {
+    id: 'default-hyd-1',
+    name: 'Hyderabad, Telangana (0–1 KG)',
+    region_type: 'city_state',
+    state_name: 'Telangana',
+    city_name: 'Hyderabad',
+    min_weight_grams: 0,
+    max_weight_grams: 1000,
+    base_charge: 90,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 5,
+  },
+  {
+    id: 'default-north-1',
+    name: 'North India (0–1 KG)',
+    region_type: 'zone_north',
+    state_name: 'North India',
+    city_name: null,
+    min_weight_grams: 0,
+    max_weight_grams: 1000,
+    base_charge: 200,
+    extra_weight_step_grams: null,
+    extra_charge_per_step: null,
+    is_active: true,
+    sort_order: 6,
+  },
+];
+
 function matchesWeight(weightGrams: number, r: ShippingRuleRow): boolean {
   return weightGrams >= r.min_weight_grams && (r.max_weight_grams === null || weightGrams <= r.max_weight_grams);
 }
@@ -190,10 +277,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // 1. Prevent duplicate order creation via idempotency key
+    // 1. Prevent duplicate order creation via idempotency key (select * avoids missing column failures on pre-003 schemas)
     const { data: existingOrder } = await supabase
       .from('orders')
-      .select('id, order_number, razorpay_order_id, grand_total, subtotal, total_weight_grams, shipping_charge, price_confirmation_required')
+      .select('*')
       .eq('idempotency_key', idempotencyKey)
       .maybeSingle();
 
@@ -205,7 +292,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         currency: 'INR',
         orderId: existingOrder.id,
         orderNumber: existingOrder.order_number,
-        priceConfirmationRequired: existingOrder.price_confirmation_required,
+        priceConfirmationRequired: Boolean(existingOrder.price_confirmation_required),
         razorpayOrderId: existingOrder.razorpay_order_id,
         amountPaise: existingAmountPaise,
         keyId: rzpKeyId,
@@ -216,20 +303,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // 2. Fetch authoritative products (including size_prices), shipping rules & settings
-    const productIds = [...new Set(items.map((i) => i.productId))];
-    const [{ data: dbProducts }, { data: dbShippingRules }, { data: settings }] = await Promise.all([
-      supabase
-        .from('products')
-        .select('id, name, price, size_prices, weight_grams, is_customizable')
-        .in('id', productIds),
-      supabase.from('shipping_rules').select('*').eq('is_active', true),
-      supabase
-        .from('site_settings')
-        .select('customization_surcharge, default_delivery_estimate')
-        .limit(1)
-        .maybeSingle(),
-    ]);
+    // 2. Fetch authoritative products, shipping rules & settings (* ensures pre-003 schemas work too)
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const productIds = [...new Set(items.map((i) => i.productId).filter((id) => uuidRe.test(id)))];
+    const [{ data: dbProducts, error: prodErr }, { data: dbShippingRules }, { data: settings }] =
+      await Promise.all([
+        productIds.length > 0
+          ? supabase.from('products').select('*').in('id', productIds)
+          : Promise.resolve({ data: [], error: null }),
+        supabase.from('shipping_rules').select('*').eq('is_active', true),
+        supabase.from('site_settings').select('*').limit(1).maybeSingle(),
+      ]);
+
+    if (prodErr) {
+      throw new Error(prodErr.message || 'Unable to load products from database.');
+    }
 
     const productMap = new Map((dbProducts ?? []).map((p: any) => [p.id, p]));
     const customSurcharge = Number(settings?.customization_surcharge ?? 250);
@@ -273,10 +361,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // 3. Authoritative server-side regional + weight shipping calculation
+    // 3. Authoritative server-side regional + weight shipping calculation (falls back to regional defaults on pre-003 DBs)
+    const rawRules = (dbShippingRules ?? []) as ShippingRuleRow[];
+    const hasRegionalRules = rawRules.some(
+      (r) =>
+        r.region_type === 'state' ||
+        r.region_type === 'city_state' ||
+        r.region_type === 'zone_north'
+    );
+    const effectiveRules = hasRegionalRules ? rawRules : DEFAULT_REGIONAL_SHIPPING_RULES;
+
     const shippingCheck = calculateRegionalShippingServer(
       totalWeightGrams,
-      (dbShippingRules ?? []) as ShippingRuleRow[],
+      effectiveRules,
       customer.state,
       customer.city
     );
@@ -342,36 +439,83 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       customer.fullAddress ||
       [customer.doorNumber, customer.street, customer.area].filter(Boolean).join(', ');
 
-    const { data: orderRow, error: orderErr } = await supabase
+    let orderRow: any = null;
+    const fullInsertPayload = {
+      order_number: orderNumber,
+      idempotency_key: idempotencyKey,
+      customer_name: customer.customerName,
+      mobile_number: customer.mobileNumber,
+      email: customer.email || null,
+      door_number: customer.doorNumber || null,
+      street: customer.street || null,
+      area: customer.area || null,
+      full_address: combinedAddress,
+      city: customer.city,
+      state: customer.state,
+      pincode: customer.pincode,
+      delivery_estimate: effectiveDelivery,
+      price_confirmation_required: isPriceConfirmation,
+      subtotal,
+      total_weight_grams: totalWeightGrams,
+      shipping_charge: shippingCharge,
+      grand_total: grandTotal,
+      order_status: isPriceConfirmation ? 'price_confirmation_required' : 'pending',
+      payment_status: isPriceConfirmation ? 'awaiting_confirmation' : 'pending',
+      razorpay_order_id: rzpOrderId,
+    };
+
+    const { data: fullOrderRow, error: orderErr } = await supabase
       .from('orders')
-      .insert({
-        order_number: orderNumber,
-        idempotency_key: idempotencyKey,
-        customer_name: customer.customerName,
-        mobile_number: customer.mobileNumber,
-        email: customer.email || null,
-        door_number: customer.doorNumber || null,
-        street: customer.street || null,
-        area: customer.area || null,
-        full_address: combinedAddress,
-        city: customer.city,
-        state: customer.state,
-        pincode: customer.pincode,
-        delivery_estimate: effectiveDelivery,
-        price_confirmation_required: isPriceConfirmation,
-        subtotal,
-        total_weight_grams: totalWeightGrams,
-        shipping_charge: shippingCharge,
-        grand_total: grandTotal,
-        order_status: isPriceConfirmation ? 'price_confirmation_required' : 'pending',
-        payment_status: isPriceConfirmation ? 'awaiting_confirmation' : 'pending',
-        razorpay_order_id: rzpOrderId,
-      })
+      .insert(fullInsertPayload)
       .select()
       .single();
 
-    if (orderErr || !orderRow) {
-      throw orderErr ?? new Error('Unable to insert order');
+    if (orderErr) {
+      const msg = String(orderErr.message || '');
+      const isSchemaMismatch =
+        orderErr.code === 'PGRST204' ||
+        orderErr.code === '42703' ||
+        orderErr.code === '23514' ||
+        msg.includes('column') ||
+        msg.includes('constraint');
+      if (!isSchemaMismatch) {
+        throw orderErr;
+      }
+
+      // Fallback cleanly to base 001 orders columns when 003 SQL migration has not yet been applied
+      const { data: baseOrderRow, error: baseErr } = await supabase
+        .from('orders')
+        .insert({
+          order_number: orderNumber,
+          idempotency_key: idempotencyKey,
+          customer_name: customer.customerName,
+          mobile_number: customer.mobileNumber,
+          email: customer.email || null,
+          full_address: combinedAddress,
+          city: customer.city,
+          state: customer.state,
+          pincode: customer.pincode,
+          subtotal,
+          total_weight_grams: totalWeightGrams,
+          shipping_charge: shippingCharge,
+          grand_total: grandTotal,
+          order_status: 'pending',
+          payment_status: 'pending',
+          razorpay_order_id: rzpOrderId,
+        })
+        .select()
+        .single();
+
+      if (baseErr || !baseOrderRow) {
+        throw baseErr ?? new Error('Unable to insert order');
+      }
+      orderRow = baseOrderRow;
+    } else {
+      orderRow = fullOrderRow;
+    }
+
+    if (!orderRow) {
+      throw new Error('Unable to insert order');
     }
 
     for (const vi of validatedItems) {

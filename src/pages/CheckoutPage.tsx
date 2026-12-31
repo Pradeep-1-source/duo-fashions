@@ -282,13 +282,8 @@ export function CheckoutPage() {
         hasCustomizedItems && requestPriceConfirmation ? 'price_confirmation' : 'razorpay';
 
       const rzpEnvKey = import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined;
-      const hasLiveRazorpayKey =
-        Boolean(rzpEnvKey) && !String(rzpEnvKey).includes('your_key_id');
 
-      if (
-        usingLiveBackend &&
-        (checkoutMode === 'price_confirmation' || hasLiveRazorpayKey)
-      ) {
+      if (usingLiveBackend || !import.meta.env.DEV) {
         let orderSession;
         try {
           orderSession = await createServerOrder({
@@ -300,7 +295,7 @@ export function CheckoutPage() {
           });
         } catch (apiErr) {
           const msg = apiErr instanceof Error ? apiErr.message : '';
-          // On pure `vite dev` without hosted /api/create-order serverless runtime, fall cleanly to local staging flow
+          // Only fall back to local staging during local `vite dev` where /api/* serverless runtime is absent
           if (import.meta.env.DEV && msg === 'API_ROUTE_UNAVAILABLE') {
             orderSession = null;
           } else {
