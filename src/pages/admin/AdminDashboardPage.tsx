@@ -92,6 +92,7 @@ export function AdminDashboardPage() {
     saveShippingRule,
     deleteShippingRule,
     updateOrderStatus,
+    deleteOrder,
     updateOrderPriceApproval,
     updateSiteSettings,
   } = useStore();
@@ -2114,6 +2115,24 @@ export function AdminDashboardPage() {
                           <option value="delivered">Delivered</option>
                           <option value="cancelled">Cancelled</option>
                         </select>
+
+                        <button
+                          type="button"
+                          data-testid={`erase-order-${ord.order_number}`}
+                          onClick={async () => {
+                            if (
+                              window.confirm(
+                                `Erase order ${ord.order_number}? This permanently deletes the order record.`
+                              )
+                            ) {
+                              await deleteOrder(ord.id);
+                            }
+                          }}
+                          title="Erase order"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Erase
+                        </button>
                       </div>
                     </div>
 
@@ -2689,6 +2708,24 @@ export function AdminDashboardPage() {
                             <option value="delivered">Delivered</option>
                             <option value="cancelled">Cancelled</option>
                           </select>
+
+                          <button
+                            type="button"
+                            data-testid={`erase-3d-order-${ord.order_number}`}
+                            onClick={async () => {
+                              if (
+                                window.confirm(
+                                  `Erase 3D order ${ord.order_number}? This permanently deletes the order record.`
+                                )
+                              ) {
+                                await deleteOrder(ord.id);
+                              }
+                            }}
+                            title="Erase 3D order"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-600 hover:text-white hover:border-red-600 text-[11px] font-bold uppercase tracking-[0.12em] transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Erase
+                          </button>
                         </div>
                       </div>
 

@@ -47,6 +47,7 @@ interface StoreContextValue {
   saveShippingRule: (rule: ShippingRule) => Promise<void>;
   deleteShippingRule: (ruleId: string) => Promise<void>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  deleteOrder: (orderId: string) => Promise<void>;
   updateOrderPriceApproval: (
     orderId: string,
     payload: {
@@ -925,6 +926,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const deleteOrder = async (orderId: string) => {
+    const supabase = getSupabaseClient();
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        orderId
+      );
+    if (supabase && isUuid) {
+      const { error } = await supabase.from('orders').delete().eq('id', orderId);
+      if (error) throw error;
+      await Promise.all([refreshOrders(), refreshCatalog()]);
+      return;
+    }
+
+    setOrders((prev) => {
+      const next = prev.filter((o) => o.id !== orderId);
+      writeLocal(LOCAL_KEYS.ORDERS, next);
+      return next;
+    });
+  };
+
   const updateOrderPriceApproval = async (
     orderId: string,
     payload: {
@@ -1155,6 +1176,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveShippingRule,
         deleteShippingRule,
         updateOrderStatus,
+        deleteOrder,
         updateOrderPriceApproval,
         recordLocalOrder,
         updateSiteSettings,
