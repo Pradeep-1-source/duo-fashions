@@ -126,16 +126,6 @@ export function Footer() {
                 Contact Us
               </Link>
             </li>
-            <li>
-              <Link to="/checkout" className="hover:text-white transition-colors">
-                Guest Checkout
-              </Link>
-            </li>
-            <li>
-              <Link to="/admin/login" className="hover:text-white transition-colors">
-                Admin Portal
-              </Link>
-            </li>
           </ul>
         </div>
       </div>
