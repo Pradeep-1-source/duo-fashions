@@ -1,0 +1,174 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Sparkles, X } from 'lucide-react';
+import { useStore } from '../../context/StoreContext';
+import { SeasonalOfferItem } from '../../types';
+
+export function isSeasonalOfferActive(offer: SeasonalOfferItem, now = new Date()): boolean {
+  if (!offer || offer.status !== 'published') return false;
+  const today = now.toISOString().slice(0, 10);
+  if (offer.start_date && today < offer.start_date) return false;
+  if (offer.end_date && today > offer.end_date) return false;
+  return true;
+}
+
+function getDismissStorageKey(offer: SeasonalOfferItem): string {
+  return `df_seasonal_dismissed_${offer.id}`;
+}
+
+function isOfferDismissed(offer: SeasonalOfferItem): boolean {
+  try {
+    const key = getDismissStorageKey(offer);
+    if (offer.frequency === 'session') {
+      return sessionStorage.getItem(key) === '1';
+    }
+    const storedDate = localStorage.getItem(key);
+    const today = new Date().toISOString().slice(0, 10);
+    return storedDate === today;
+  } catch {
+    return false;
+  }
+}
+
+function markOfferDismissed(offer: SeasonalOfferItem): void {
+  try {
+    const key = getDismissStorageKey(offer);
+    if (offer.frequency === 'session') {
+      sessionStorage.setItem(key, '1');
+    } else {
+      localStorage.setItem(key, new Date().toISOString().slice(0, 10));
+    }
+  } catch {
+    // storage quota fallback
+  }
+}
+
+interface SeasonalOfferPopupProps {
+  /** Optional override used in Admin preview */
+  previewOffer?: SeasonalOfferItem | null;
+  onClosePreview?: () => void;
+}
+
+export function SeasonalOfferPopup({
+  previewOffer = null,
+  onClosePreview,
+}: SeasonalOfferPopupProps) {
+  const { siteSettings } = useStore();
+  const [visibleOffer, setVisibleOffer] = useState<SeasonalOfferItem | null>(null);
+
+  useEffect(() => {
+    if (previewOffer) {
+      setVisibleOffer(previewOffer);
+      return;
+    }
+
+    const activeOffer =
+      (siteSettings.seasonal_offers ?? []).find(
+        (offer) => isSeasonalOfferActive(offer) && !isOfferDismissed(offer)
+      ) ?? null;
+
+    if (!activeOffer) {
+      setVisibleOffer(null);
+      return;
+    }
+
+    const delayMs = Math.max(0, Number(activeOffer.delay_seconds ?? 2) * 1000);
+    const timer = window.setTimeout(() => {
+      setVisibleOffer(activeOffer);
+    }, delayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [previewOffer, siteSettings.seasonal_offers]);
+
+  const handleClose = () => {
+    if (previewOffer && onClosePreview) {
+      setVisibleOffer(null);
+      onClosePreview();
+      return;
+    }
+    if (visibleOffer) {
+      markOfferDismissed(visibleOffer);
+    }
+    setVisibleOffer(null);
+  };
+
+  if (!visibleOffer) return null;
+
+  const isExternalUrl = /^https?:\/\//i.test(visibleOffer.button_url || '');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label={visibleOffer.title || 'Seasonal Offer'}
+      data-testid="seasonal-offer-popup"
+      onClick={handleClose}
+    >
+      <div
+        className="relative w-full max-w-lg rounded-[26px] bg-[#FBF8F3] border border-[#E4D9C8] overflow-hidden shadow-2xl animate-in fade-in"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          aria-label="Close seasonal offer popup"
+          data-testid="seasonal-offer-close"
+          onClick={handleClose}
+          className="absolute top-3.5 right-3.5 z-10 w-9 h-9 rounded-full bg-[#141414]/80 text-white hover:bg-[#141414] flex items-center justify-center cursor-pointer transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        {visibleOffer.banner_url && (
+          <div className="aspect-[16/10] w-full bg-[#EFE6D8] overflow-hidden">
+            <img
+              src={visibleOffer.banner_url}
+              alt={visibleOffer.title || visibleOffer.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        )}
+
+        <div className="p-6 sm:p-8 space-y-3.5 text-center">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F3ECE1] text-[#8C6B3F] text-[10px] font-bold uppercase tracking-[0.2em]">
+            <Sparkles className="w-3 h-3" /> {visibleOffer.name || 'Seasonal Drop'}
+          </span>
+
+          <h2 className="font-display text-2xl sm:text-3xl font-bold uppercase tracking-tight text-[#141414]">
+            {visibleOffer.title}
+          </h2>
+
+          {visibleOffer.description && (
+            <p className="text-sm text-[#575049] leading-relaxed max-w-md mx-auto">
+              {visibleOffer.description}
+            </p>
+          )}
+
+          {visibleOffer.button_text && (
+            <div className="pt-2">
+              {isExternalUrl ? (
+                <a
+                  href={visibleOffer.button_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleClose}
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#141414] text-white text-xs font-bold uppercase tracking-[0.16em] hover:bg-[#9E7E52] transition-colors"
+                >
+                  {visibleOffer.button_text} <ArrowRight className="w-4 h-4" />
+                </a>
+              ) : (
+                <Link
+                  to={visibleOffer.button_url || '/shop'}
+                  onClick={handleClose}
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#141414] text-white text-xs font-bold uppercase tracking-[0.16em] hover:bg-[#9E7E52] transition-colors"
+                >
+                  {visibleOffer.button_text} <ArrowRight className="w-4 h-4" />
+                </Link>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

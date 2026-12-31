@@ -5,6 +5,8 @@ import { ArrowRight, ChevronLeft, ChevronRight, Sparkles, Check, Instagram, Star
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { QuickViewModal } from '../components/product/QuickViewModal';
+import { TrustMarqueeBar } from '../components/home/TrustMarqueeBar';
+import { BrandExperienceSection } from '../components/home/BrandExperienceSection';
 import { ScrollReveal } from '../components/motion/MotionPrimitives';
 import ClothingRailHero, { type GarmentKind, type RailGarment } from '@/components/ui/product-rail-gallery';
 import { Product } from '../types';
@@ -308,6 +310,9 @@ export function HomePage() {
             </div>
           </div>
         </div>
+
+        {/* Premium Trust Label Announcement Strip */}
+        <TrustMarqueeBar />
 
         {/* Interactive Live Studio Rack Integrated Right in Hero Showcase */}
         <div className="rounded-[26px] overflow-hidden border border-[#E4D9C8] bg-[#FAF6EE]/80 shadow-[0_14px_38px_-16px_rgba(20,20,20,0.08)]">
@@ -788,7 +793,10 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* 9. INSTAGRAM-STYLE GALLERY */}
+      {/* 9. EXPERIENCE / BRAND SECTION (Admin Editable) */}
+      <BrandExperienceSection />
+
+      {/* 10. INSTAGRAM-STYLE GALLERY */}
       <section className="max-w-[1440px] mx-auto px-4 sm:px-8 py-16">
         <ScrollReveal className="flex items-end justify-between mb-8">
           <div>

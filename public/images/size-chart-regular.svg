@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 620" width="920" height="620" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <rect width="920" height="620" rx="24" fill="#FBF8F3"/>
+  <rect x="24" y="24" width="872" height="572" rx="18" fill="#FFFFFF" stroke="#E4D9C8" stroke-width="2"/>
+
+  <!-- Header -->
+  <rect x="24" y="24" width="872" height="96" rx="18" fill="#141414"/>
+  <rect x="24" y="96" width="872" height="24" fill="#141414"/>
+  <text x="56" y="64" fill="#DFC18D" font-size="13" font-weight="700" letter-spacing="3.5">DUO FASHIONS · GARMENT FIT SPECIFICATION</text>
+  <text x="56" y="98" fill="#FFFFFF" font-size="28" font-weight="800" letter-spacing="1">REGULAR FIT SIZE CHART</text>
+  <rect x="666" y="48" width="202" height="36" rx="18" fill="#C8AE86"/>
+  <text x="767" y="71" text-anchor="middle" fill="#141414" font-size="11.5" font-weight="800" letter-spacing="1.2">INCHES · REGULAR FIT</text>
+
+  <!-- Silhouette Diagram -->
+  <rect x="52" y="148" width="236" height="320" rx="16" fill="#FAF6EE" stroke="#E4D9C8" stroke-width="1.5"/>
+  <text x="170" y="176" text-anchor="middle" fill="#8C6B3F" font-size="11" font-weight="700" letter-spacing="2">HOW TO MEASURE</text>
+  <!-- Tee outline -->
+  <path d="M138 208 C154 222 186 222 202 208 L244 228 L256 278 L228 286 L220 256 L220 398 L120 398 L120 256 L112 286 L84 278 L96 228 Z" fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Chest guide -->
+  <line x1="120" y1="286" x2="220" y2="286" stroke="#B59464" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="170" y="280" text-anchor="middle" fill="#141414" font-size="10" font-weight="700">A · CHEST</text>
+  <!-- Length guide -->
+  <line x1="170" y1="220" x2="170" y2="396" stroke="#8C6B3F" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="170" y="346" text-anchor="middle" fill="#8C6B3F" font-size="10" font-weight="700">B · LENGTH</text>
+  <!-- Shoulder guide -->
+  <line x1="98" y1="216" x2="242" y2="216" stroke="#141414" stroke-width="1.5" stroke-dasharray="3,3"/>
+  <text x="170" y="204" text-anchor="middle" fill="#5C564E" font-size="10" font-weight="700">C · SHOULDER</text>
+  <text x="170" y="428" text-anchor="middle" fill="#5C564E" font-size="11">Classic tailored cotton drape.</text>
+  <text x="170" y="446" text-anchor="middle" fill="#5C564E" font-size="11">200 GSM Pre-Shrunk Combed Cotton.</text>
+
+  <!-- Measurement Table -->
+  <rect x="312" y="148" width="552" height="52" rx="12" fill="#F3ECE1"/>
+  <text x="358" y="180" text-anchor="middle" fill="#141414" font-size="13" font-weight="800" letter-spacing="1.5">SIZE</text>
+  <text x="480" y="180" text-anchor="middle" fill="#141414" font-size="13" font-weight="800" letter-spacing="1.2">CHEST (IN)</text>
+  <text x="615" y="180" text-anchor="middle" fill="#141414" font-size="13" font-weight="800" letter-spacing="1.2">LENGTH (IN)</text>
+  <text x="765" y="180" text-anchor="middle" fill="#141414" font-size="13" font-weight="800" letter-spacing="1.2">SHOULDER (IN)</text>
+
+  <!-- Rows -->
+  <g font-size="15" font-weight="600" fill="#141414">
+    <rect x="312" y="206" width="552" height="44" rx="8" fill="#FFFFFF"/>
+    <text x="358" y="234" text-anchor="middle" font-weight="800">XS</text>
+    <text x="480" y="234" text-anchor="middle">36</text>
+    <text x="615" y="234" text-anchor="middle">26</text>
+    <text x="765" y="234" text-anchor="middle">16.5</text>
+
+    <rect x="312" y="252" width="552" height="44" rx="8" fill="#FAF6EE"/>
+    <text x="358" y="280" text-anchor="middle" font-weight="800">S</text>
+    <text x="480" y="280" text-anchor="middle">38</text>
+    <text x="615" y="280" text-anchor="middle">27</text>
+    <text x="765" y="280" text-anchor="middle">17.5</text>
+
+    <rect x="312" y="298" width="552" height="44" rx="8" fill="#FFFFFF"/>
+    <text x="358" y="326" text-anchor="middle" font-weight="800">M</text>
+    <text x="480" y="326" text-anchor="middle">40</text>
+    <text x="615" y="326" text-anchor="middle">28</text>
+    <text x="765" y="326" text-anchor="middle">18.5</text>
+
+    <rect x="312" y="344" width="552" height="44" rx="8" fill="#FAF6EE"/>
+    <text x="358" y="372" text-anchor="middle" font-weight="800">L</text>
+    <text x="480" y="372" text-anchor="middle">42</text>
+    <text x="615" y="372" text-anchor="middle">29</text>
+    <text x="765" y="372" text-anchor="middle">19.5</text>
+
+    <rect x="312" y="390" width="552" height="44" rx="8" fill="#FFFFFF"/>
+    <text x="358" y="418" text-anchor="middle" font-weight="800">XL</text>
+    <text x="480" y="418" text-anchor="middle">44</text>
+    <text x="615" y="418" text-anchor="middle">30</text>
+    <text x="765" y="418" text-anchor="middle">20.5</text>
+
+    <rect x="312" y="436" width="552" height="44" rx="8" fill="#FAF6EE"/>
+    <text x="358" y="464" text-anchor="middle" font-weight="800">XXL</text>
+    <text x="480" y="464" text-anchor="middle">46</text>
+    <text x="615" y="464" text-anchor="middle">31</text>
+    <text x="765" y="464" text-anchor="middle">21.5</text>
+  </g>
+
+  <!-- Footer note -->
+  <rect x="52" y="502" width="812" height="68" rx="14" fill="#F3ECE1"/>
+  <text x="76" y="531" fill="#141414" font-size="13" font-weight="700">FIT &amp; SIZING NOTE</text>
+  <text x="76" y="553" fill="#5C564E" font-size="12">All measurements are garment dimensions (+/- 0.5 inch tolerance). Size up for a relaxed fit. Replaceable via Admin Size Chart Management.</text>
+</svg>

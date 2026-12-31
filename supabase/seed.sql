@@ -40,7 +40,7 @@ insert into public.site_settings (
 )
 select
   'DUO FASHIONS',
-  'atelier@duofashions.com',
+  'duofashion2410@gmail.com',
   '+91 98765 43210',
   250,
   '₹',

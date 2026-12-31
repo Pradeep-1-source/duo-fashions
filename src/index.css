@@ -49,6 +49,19 @@
   animation: df-fade-in 300ms ease-out both;
 }
 
+@keyframes df-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.df-marquee-track {
+  animation: df-marquee 30s linear infinite;
+}
+
 .checkerboard-bg {
   background-color: #f6f2ea;
   background-image:

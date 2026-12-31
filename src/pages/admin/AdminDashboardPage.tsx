@@ -25,7 +25,9 @@ import {
   Copy,
   Box,
   Sparkles,
+  Megaphone,
 } from 'lucide-react';
+import { StorefrontSettingsPanel } from '../../components/admin/StorefrontSettingsPanel';
 import { useStore } from '../../context/StoreContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
 import {
@@ -54,6 +56,7 @@ type AdminTab =
   | 'orders'
   | 'studio3d'
   | 'orders3d'
+  | 'storefront'
   | 'customizer'
   | 'shipping';
 
@@ -988,7 +991,8 @@ export function AdminDashboardPage() {
                 { id: 'orders', label: 'Orders & Addresses', icon: ShoppingCart },
                 { id: 'studio3d', label: '3D Studio', icon: Box },
                 { id: 'orders3d', label: '3D Orders', icon: Palette },
-                { id: 'customizer', label: 'Delivery & WhatsApp', icon: Sliders },
+                { id: 'storefront', label: 'Offers & Storefront', icon: Megaphone },
+                { id: 'customizer', label: 'Contact & WhatsApp', icon: Sliders },
                 { id: 'shipping', label: 'Regional Shipping', icon: Truck },
               ] as const
             ).map((tab) => (
@@ -2840,17 +2844,20 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 7. DELIVERY ESTIMATE & WHATSAPP BUSINESS SETTINGS */}
+        {/* 7. OFFERS, SIZE CHARTS, TRUST BAR & EXPERIENCE */}
+        {activeTab === 'storefront' && <StorefrontSettingsPanel />}
+
+        {/* 8. CONTACT, DELIVERY ESTIMATE & WHATSAPP BUSINESS SETTINGS */}
         {activeTab === 'customizer' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                  Delivery Estimate & WhatsApp Settings
+                  Business Contact, Delivery & WhatsApp Settings
                 </h1>
                 <p className="text-xs text-[#5C564E] mt-1">
-                  Configure global delivery time estimation, custom print surcharge, and your live
-                  floating WhatsApp business number.
+                  Configure your public business email, support phone, global delivery time
+                  estimation, custom print surcharge, and live floating WhatsApp number.
                 </p>
               </div>
               {settingsSavedToast && (
@@ -2860,12 +2867,53 @@ export function AdminDashboardPage() {
               )}
             </div>
 
-            {/* Delivery Estimation, Custom Surcharge & WhatsApp Business Settings */}
+            {/* Business Contact, Delivery Estimation, Custom Surcharge & WhatsApp Business Settings */}
             <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs text-xs">
               <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
-                Delivery Estimate, Print Pricing & WhatsApp Settings
+                Business Contact, Delivery Estimate, Print Pricing & WhatsApp Settings
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="space-y-1.5">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                    Public Business Contact Email
+                  </span>
+                  <input
+                    type="email"
+                    data-testid="admin-support-email-input"
+                    value={siteSettings.support_email}
+                    onChange={(e) => {
+                      updateSiteSettings({
+                        ...siteSettings,
+                        support_email: e.target.value,
+                      });
+                      setSettingsSavedToast(true);
+                      setTimeout(() => setSettingsSavedToast(false), 1800);
+                    }}
+                    placeholder="duofashion2410@gmail.com"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm font-bold"
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                    Public Support Phone
+                  </span>
+                  <input
+                    type="tel"
+                    data-testid="admin-support-phone-input"
+                    value={siteSettings.support_phone}
+                    onChange={(e) => {
+                      updateSiteSettings({
+                        ...siteSettings,
+                        support_phone: e.target.value,
+                      });
+                      setSettingsSavedToast(true);
+                      setTimeout(() => setSettingsSavedToast(false), 1800);
+                    }}
+                    placeholder="+91 82206 20121"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm font-bold"
+                  />
+                </label>
                 <label className="space-y-1.5">
                   <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Default Delivery Estimate (PDP & Checkout)

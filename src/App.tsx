@@ -6,6 +6,8 @@ import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { CartDrawer } from './components/cart/CartDrawer';
 import { WhatsAppButton } from './components/layout/WhatsAppButton';
+import { SeasonalOfferPopup } from './components/common/SeasonalOfferPopup';
+import { RecentPurchaseToast } from './components/common/RecentPurchaseToast';
 import { HomePage } from './pages/HomePage';
 import { ShopPage } from './pages/ShopPage';
 import { CheckoutPage } from './pages/CheckoutPage';
@@ -84,6 +86,8 @@ function AppShell() {
       </main>
 
       {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <SeasonalOfferPopup />}
+      {!isAdminRoute && <RecentPurchaseToast />}
       {!isAdminRoute && <WhatsAppButton />}
     </div>
   );

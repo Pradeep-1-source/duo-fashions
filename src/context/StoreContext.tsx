@@ -4,6 +4,7 @@ import {
   OrderRecord,
   OrderStatus,
   Product,
+  RecentPurchaseNotice,
   ShippingRule,
   SiteSettings,
 } from '../types';
@@ -29,12 +30,14 @@ interface StoreContextValue {
   shippingRules: ShippingRule[];
   siteSettings: SiteSettings;
   orders: OrderRecord[];
+  recentPaidPurchases: RecentPurchaseNotice[];
   loading: boolean;
   catalogError: string | null;
   usingLiveBackend: boolean;
   refreshCatalog: () => Promise<void>;
   refreshAdminProducts: () => Promise<void>;
   refreshOrders: () => Promise<void>;
+  uploadSiteAsset: (file: File, folder: string) => Promise<string>;
   saveProduct: (product: Product) => Promise<void>;
   toggleProductPublish: (productId: string, isActive: boolean) => Promise<void>;
   deleteProduct: (productId: string) => Promise<void>;
@@ -62,6 +65,7 @@ const LOCAL_KEYS = {
   SHIPPING: 'df_shipping_rules_v1',
   ORDERS: 'df_orders_v1',
   SETTINGS: 'df_site_settings_v1',
+  SETTINGS_EXTENDED: 'df_site_settings_ext_v1',
   STUDIO_FALLBACK: 'df_studio_products_v1',
 };
 
@@ -150,6 +154,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [orders, setOrders] = useState<OrderRecord[]>(() =>
     readLocal(LOCAL_KEYS.ORDERS, [])
+  );
+  const [recentPaidPurchases, setRecentPaidPurchases] = useState<RecentPurchaseNotice[]>(() =>
+    isSupabaseConfigured
+      ? []
+      : readLocal<OrderRecord[]>(LOCAL_KEYS.ORDERS, [])
+          .filter((o) => o.payment_status === 'paid' && Boolean(o.city?.trim()))
+          .slice(0, 10)
+          .map((o) => ({
+            city: o.city.trim(),
+            item_name: o.items?.[0]?.product_name || 'T-shirt',
+            created_at: o.created_at,
+          }))
   );
   const [studioColumnReady, setStudioColumnReady] = useState<boolean>(false);
   const [localStudioFallback, setLocalStudioFallback] = useState<Product[]>(() =>
@@ -252,21 +268,87 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (settingsRes.data) {
+        const localExt = readLocal<Partial<SiteSettings>>(LOCAL_KEYS.SETTINGS_EXTENDED, {});
+        const dbRow = settingsRes.data;
+        const resolvedEmail =
+          !dbRow.support_email || dbRow.support_email === 'atelier@duofashions.com'
+            ? SEED_SITE_SETTINGS.support_email
+            : dbRow.support_email;
         setSiteSettings({
           ...SEED_SITE_SETTINGS,
-          ...settingsRes.data,
-          customization_surcharge: Number(settingsRes.data.customization_surcharge ?? 250),
+          ...localExt,
+          ...dbRow,
+          support_email: resolvedEmail,
+          customization_surcharge: Number(dbRow.customization_surcharge ?? 250),
           default_delivery_estimate:
-            settingsRes.data.default_delivery_estimate ||
+            dbRow.default_delivery_estimate ||
             SEED_SITE_SETTINGS.default_delivery_estimate,
           whatsapp_number:
-            settingsRes.data.whatsapp_number || SEED_SITE_SETTINGS.whatsapp_number,
+            dbRow.whatsapp_number || SEED_SITE_SETTINGS.whatsapp_number,
           whatsapp_message:
-            settingsRes.data.whatsapp_message || SEED_SITE_SETTINGS.whatsapp_message,
-          customizer_colors: Array.isArray(settingsRes.data.customizer_colors)
-            ? settingsRes.data.customizer_colors
+            dbRow.whatsapp_message || SEED_SITE_SETTINGS.whatsapp_message,
+          customizer_colors: Array.isArray(dbRow.customizer_colors)
+            ? dbRow.customizer_colors
             : SEED_SITE_SETTINGS.customizer_colors,
+          size_chart_regular_url:
+            dbRow.size_chart_regular_url ||
+            localExt.size_chart_regular_url ||
+            SEED_SITE_SETTINGS.size_chart_regular_url,
+          size_chart_oversized_url:
+            dbRow.size_chart_oversized_url ||
+            localExt.size_chart_oversized_url ||
+            SEED_SITE_SETTINGS.size_chart_oversized_url,
+          trust_bar_enabled:
+            typeof dbRow.trust_bar_enabled === 'boolean'
+              ? dbRow.trust_bar_enabled
+              : typeof localExt.trust_bar_enabled === 'boolean'
+                ? localExt.trust_bar_enabled
+                : SEED_SITE_SETTINGS.trust_bar_enabled,
+          trust_labels: Array.isArray(dbRow.trust_labels)
+            ? dbRow.trust_labels
+            : Array.isArray(localExt.trust_labels)
+              ? localExt.trust_labels
+              : SEED_SITE_SETTINGS.trust_labels,
+          brand_experience:
+            dbRow.brand_experience && typeof dbRow.brand_experience === 'object'
+              ? { ...SEED_SITE_SETTINGS.brand_experience!, ...dbRow.brand_experience }
+              : localExt.brand_experience ?? SEED_SITE_SETTINGS.brand_experience,
+          seasonal_offers: Array.isArray(dbRow.seasonal_offers)
+            ? dbRow.seasonal_offers
+            : Array.isArray(localExt.seasonal_offers)
+              ? localExt.seasonal_offers
+              : SEED_SITE_SETTINGS.seasonal_offers,
+          recent_purchase_enabled:
+            typeof dbRow.recent_purchase_enabled === 'boolean'
+              ? dbRow.recent_purchase_enabled
+              : typeof localExt.recent_purchase_enabled === 'boolean'
+                ? localExt.recent_purchase_enabled
+                : SEED_SITE_SETTINGS.recent_purchase_enabled,
+          recent_purchase_interval_seconds: Number(
+            dbRow.recent_purchase_interval_seconds ??
+              localExt.recent_purchase_interval_seconds ??
+              SEED_SITE_SETTINGS.recent_purchase_interval_seconds
+          ),
         });
+      }
+
+      // Strictly genuine paid orders city-only feed (zero fake orders, zero PII)
+      const { data: recentRpc, error: recentErr } = await supabase.rpc(
+        'get_recent_purchase_cities',
+        { limit_count: 10 }
+      );
+      if (!recentErr && Array.isArray(recentRpc)) {
+        setRecentPaidPurchases(
+          recentRpc
+            .filter((r: any) => Boolean(r?.city && String(r.city).trim()))
+            .map((r: any) => ({
+              city: String(r.city).trim(),
+              item_name: String(r.item_name || 'T-shirt'),
+              created_at: String(r.created_at || new Date().toISOString()),
+            }))
+        );
+      } else {
+        setRecentPaidPurchases([]);
       }
     } catch (err) {
       setCatalogError(
@@ -713,24 +795,88 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ? prev.map((o) => (o.id === order.id ? order : o))
         : [order, ...prev];
       writeLocal(LOCAL_KEYS.ORDERS, next);
+      setRecentPaidPurchases(
+        next
+          .filter((o) => o.payment_status === 'paid' && Boolean(o.city?.trim()))
+          .slice(0, 10)
+          .map((o) => ({
+            city: o.city.trim(),
+            item_name: o.items?.[0]?.product_name || 'T-shirt',
+            created_at: o.created_at,
+          }))
+      );
       return next;
     });
   };
 
+  const uploadSiteAsset = async (file: File, folder: string): Promise<string> => {
+    const supabase = getSupabaseClient();
+    const safeExt = file.name.split('.').pop()?.toLowerCase() || 'png';
+    const filePath = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${safeExt}`;
+
+    if (supabase) {
+      const { error: uploadErr } = await supabase.storage
+        .from('product-images')
+        .upload(filePath, file, { upsert: true });
+      if (uploadErr) {
+        throw new Error(uploadErr.message || 'Failed to upload asset to Supabase Storage.');
+      }
+      const { data } = supabase.storage.from('product-images').getPublicUrl(filePath);
+      if (data?.publicUrl) return data.publicUrl;
+      throw new Error('Could not resolve public URL for uploaded asset.');
+    }
+
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed to read image file.'));
+      reader.readAsDataURL(file);
+    });
+  };
+
   const updateSiteSettings = async (settings: SiteSettings) => {
+    setSiteSettings(settings);
+    writeLocal(LOCAL_KEYS.SETTINGS, settings);
+    writeLocal(LOCAL_KEYS.SETTINGS_EXTENDED, {
+      size_chart_regular_url: settings.size_chart_regular_url,
+      size_chart_oversized_url: settings.size_chart_oversized_url,
+      trust_bar_enabled: settings.trust_bar_enabled,
+      trust_labels: settings.trust_labels,
+      brand_experience: settings.brand_experience,
+      seasonal_offers: settings.seasonal_offers,
+      recent_purchase_enabled: settings.recent_purchase_enabled,
+      recent_purchase_interval_seconds: settings.recent_purchase_interval_seconds,
+    });
+
     const supabase = getSupabaseClient();
     if (supabase && settings.id) {
       const { error } = await supabase
         .from('site_settings')
         .update(settings)
         .eq('id', settings.id);
-      if (error) throw error;
+      if (error) {
+        // Fallback if migration 004 columns are not yet applied in Postgres: update core columns cleanly
+        const corePatch = {
+          brand_name: settings.brand_name,
+          support_email: settings.support_email,
+          support_phone: settings.support_phone,
+          customization_surcharge: settings.customization_surcharge,
+          free_shipping_threshold: settings.free_shipping_threshold,
+          currency_symbol: settings.currency_symbol,
+          announcement_text: settings.announcement_text,
+          default_delivery_estimate: settings.default_delivery_estimate,
+          whatsapp_number: settings.whatsapp_number,
+          whatsapp_message: settings.whatsapp_message,
+          customizer_colors: settings.customizer_colors,
+        };
+        const { error: coreErr } = await supabase
+          .from('site_settings')
+          .update(corePatch)
+          .eq('id', settings.id);
+        if (coreErr) throw coreErr;
+      }
       await refreshCatalog();
-      return;
     }
-
-    setSiteSettings(settings);
-    writeLocal(LOCAL_KEYS.SETTINGS, settings);
   };
 
   return (
@@ -744,12 +890,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         shippingRules,
         siteSettings,
         orders,
+        recentPaidPurchases,
         loading,
         catalogError,
         usingLiveBackend: isSupabaseConfigured,
         refreshCatalog,
         refreshAdminProducts,
         refreshOrders,
+        uploadSiteAsset,
         saveProduct,
         toggleProductPublish,
         deleteProduct,

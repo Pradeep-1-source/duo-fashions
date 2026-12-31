@@ -12,10 +12,12 @@ import {
   Zap,
   ShieldCheck,
   Truck,
+  Ruler,
 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/product/ProductCard';
+import { SizeChartModal } from '../components/product/SizeChartModal';
 import { getProductSizePrice } from '../lib/shipping';
 import { ColorOption } from '../types';
 
@@ -27,6 +29,7 @@ export function ProductDetailPage() {
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
 
+  const [showSizeChart, setShowSizeChart] = useState(false);
   const [selectedColor, setSelectedColor] = useState<ColorOption>(
     product?.available_colors[0] ?? { name: 'Warm Cream', hex: '#F4EFE4' }
   );
@@ -299,9 +302,19 @@ export function ProductDetailPage() {
             {/* Size Selector */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold uppercase tracking-[0.16em] text-[#6E675F]">
-                  Select Size
-                </span>
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold uppercase tracking-[0.16em] text-[#6E675F]">
+                    Select Size
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="open-size-chart-btn"
+                    onClick={() => setShowSizeChart(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[#8C6B3F] hover:text-[#141414] underline underline-offset-4 cursor-pointer transition-colors"
+                  >
+                    <Ruler className="w-3.5 h-3.5" /> Size Chart
+                  </button>
+                </div>
                 {product.size_stock && product.size_stock[selectedSize] !== undefined && (
                   <span className="text-[11px] font-semibold text-[#059669]">
                     {product.size_stock[selectedSize]} left in {selectedSize}
@@ -433,6 +446,14 @@ export function ProductDetailPage() {
           </div>
         </section>
       </div>
+
+      <SizeChartModal
+        open={showSizeChart}
+        onClose={() => setShowSizeChart(false)}
+        initialFit={product.fit}
+        regularChartUrl={siteSettings.size_chart_regular_url}
+        oversizedChartUrl={siteSettings.size_chart_oversized_url}
+      />
     </div>
   );
 }

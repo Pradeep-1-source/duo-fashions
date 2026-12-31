@@ -247,6 +247,53 @@ export interface OrderRecord {
   created_at: string;
 }
 
+export interface TrustLabelItem {
+  id: string;
+  label: string;
+  icon: 'shield' | 'sparkles' | 'lock' | 'truck' | 'palette' | 'headphones' | 'award' | 'star';
+  enabled: boolean;
+  order: number;
+}
+
+export interface BrandExperienceConfig {
+  enabled: boolean;
+  heading: string;
+  description: string;
+  image_url: string;
+  primary_cta_label: string;
+  primary_cta_url: string;
+  secondary_cta_label: string;
+  secondary_cta_url: string;
+  show_store_visit?: boolean;
+  store_title?: string;
+  store_address?: string;
+  store_hours?: string;
+}
+
+export type SeasonalOfferStatus = 'draft' | 'published' | 'inactive';
+export type SeasonalOfferFrequency = 'session' | 'day';
+
+export interface SeasonalOfferItem {
+  id: string;
+  name: string;
+  title: string;
+  description: string;
+  banner_url: string;
+  button_text: string;
+  button_url: string;
+  start_date: string;
+  end_date: string;
+  delay_seconds: number;
+  frequency: SeasonalOfferFrequency;
+  status: SeasonalOfferStatus;
+}
+
+export interface RecentPurchaseNotice {
+  city: string;
+  item_name: string;
+  created_at: string;
+}
+
 export interface SiteSettings {
   id?: string;
   brand_name: string;
@@ -260,4 +307,12 @@ export interface SiteSettings {
   whatsapp_number?: string;
   whatsapp_message?: string;
   customizer_colors?: ColorOption[];
+  size_chart_regular_url?: string;
+  size_chart_oversized_url?: string;
+  trust_bar_enabled?: boolean;
+  trust_labels?: TrustLabelItem[];
+  brand_experience?: BrandExperienceConfig;
+  seasonal_offers?: SeasonalOfferItem[];
+  recent_purchase_enabled?: boolean;
+  recent_purchase_interval_seconds?: number;
 }

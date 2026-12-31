@@ -38,7 +38,14 @@ export function Footer() {
             </Link>
           </div>
           <div className="pt-2 text-xs text-[#A89F91] space-y-1">
-            <p>{siteSettings.support_email}</p>
+            <p>
+              <a
+                href={`mailto:${siteSettings.support_email}`}
+                className="hover:text-[#D2BA96] underline underline-offset-2 transition-colors"
+              >
+                {siteSettings.support_email}
+              </a>
+            </p>
             <p>{siteSettings.support_phone}</p>
           </div>
         </div>

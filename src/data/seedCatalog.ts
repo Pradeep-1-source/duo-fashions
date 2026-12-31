@@ -164,7 +164,7 @@ export const SEED_SHIPPING_RULES: ShippingRule[] = [
 
 export const SEED_SITE_SETTINGS: SiteSettings = {
   brand_name: 'DUO FASHIONS',
-  support_email: 'atelier@duofashions.com',
+  support_email: 'duofashion2410@gmail.com',
   support_phone: '+91 82206 20121',
   customization_surcharge: 250,
   free_shipping_threshold: null,
@@ -181,6 +181,35 @@ export const SEED_SITE_SETTINGS: SiteSettings = {
     { name: 'Vintage Charcoal', hex: '#37383C' },
     { name: 'Coral Ember', hex: '#E85D3F' },
   ],
+  size_chart_regular_url: '/images/size-chart-regular.svg',
+  size_chart_oversized_url: '/images/size-chart-oversized.svg',
+  trust_bar_enabled: true,
+  trust_labels: [
+    { id: 'trust-1', label: 'Trusted Quality', icon: 'shield', enabled: true, order: 1 },
+    { id: 'trust-2', label: 'Premium Printed T-Shirts', icon: 'sparkles', enabled: true, order: 2 },
+    { id: 'trust-3', label: 'Secure Online Payments', icon: 'lock', enabled: true, order: 3 },
+    { id: 'trust-4', label: 'Fast & Reliable Shipping', icon: 'truck', enabled: true, order: 4 },
+    { id: 'trust-5', label: 'Custom Designs Available', icon: 'palette', enabled: true, order: 5 },
+    { id: 'trust-6', label: 'Dedicated Customer Support', icon: 'headphones', enabled: true, order: 6 },
+  ],
+  brand_experience: {
+    enabled: true,
+    heading: 'Experience DUO FASHIONS',
+    description:
+      'Discover premium printed T-shirts, explore our latest collections and create a style that represents you.',
+    image_url: '/images/hero-duo-1.jpg',
+    primary_cta_label: 'Shop Collection',
+    primary_cta_url: '/shop',
+    secondary_cta_label: 'Contact Us',
+    secondary_cta_url: '/contact',
+    show_store_visit: false,
+    store_title: '',
+    store_address: '',
+    store_hours: '',
+  },
+  seasonal_offers: [],
+  recent_purchase_enabled: true,
+  recent_purchase_interval_seconds: 12,
 };
 
 export const SEED_PRODUCTS: Product[] = [
