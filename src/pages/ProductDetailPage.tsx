@@ -18,18 +18,25 @@ import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { SizeChartModal } from '../components/product/SizeChartModal';
-import { getProductSizePrice } from '../lib/shipping';
-import { ColorOption } from '../types';
+import {
+  getProductDefaultFit,
+  getProductFitSizePrice,
+  resolveProductFitPricing,
+} from '../lib/shipping';
+import { ColorOption, GarmentFit } from '../types';
 
 export function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { products, siteSettings } = useStore();
+  const { products, siteSettings, loading } = useStore();
   const { addItem } = useCart();
 
   const product = products.find((p) => p.slug === slug) ?? products[0];
 
   const [showSizeChart, setShowSizeChart] = useState(false);
+  const [selectedFit, setSelectedFit] = useState<GarmentFit>(() =>
+    product ? getProductDefaultFit(product) : 'oversized'
+  );
   const [selectedColor, setSelectedColor] = useState<ColorOption>(
     product?.available_colors[0] ?? { name: 'Warm Cream', hex: '#F4EFE4' }
   );
@@ -45,6 +52,7 @@ export function ProductDetailPage() {
 
   useEffect(() => {
     if (product) {
+      setSelectedFit(getProductDefaultFit(product));
       setSelectedColor(product.available_colors[0] ?? { name: 'Warm Cream', hex: '#F4EFE4' });
       setSelectedSize(product.available_sizes[2] ?? product.available_sizes[0] ?? 'L');
       setQuantity(1);
@@ -52,6 +60,19 @@ export function ProductDetailPage() {
       setIsZoomed(false);
     }
   }, [product?.id]);
+
+  if (!product && loading) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center bg-[#FBF8F3]">
+        <div className="text-center space-y-2">
+          <div className="w-7 h-7 border-2 border-[#A68555] border-t-[#141414] rounded-full animate-spin mx-auto" />
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B3F]">
+            Loading garment details...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -77,7 +98,10 @@ export function ProductDetailPage() {
         ];
 
   const activeImage = galleryImages[activeImageIdx] ?? galleryImages[0];
-  const activeUnitPrice = getProductSizePrice(product, selectedSize);
+  const fitPricing = resolveProductFitPricing(product);
+  const activeFitConfig = fitPricing[selectedFit];
+  const isFitAvailable = activeFitConfig?.enabled !== false;
+  const activeUnitPrice = getProductFitSizePrice(product, selectedFit, selectedSize);
   const deliveryEstimate =
     product.delivery_estimate || siteSettings.default_delivery_estimate || '5–8 Business Days';
 
@@ -90,6 +114,7 @@ export function ProductDetailPage() {
   };
 
   const handleAddToCart = () => {
+    if (!isFitAvailable) return;
     addItem({
       productId: product.id,
       productName: product.name,
@@ -98,7 +123,7 @@ export function ProductDetailPage() {
       unitPrice: activeUnitPrice,
       weightGrams: product.weight_grams,
       deliveryEstimate,
-      fit: product.fit,
+      fit: selectedFit,
       color: selectedColor,
       size: selectedSize,
       quantity,
@@ -107,6 +132,7 @@ export function ProductDetailPage() {
   };
 
   const handleBuyNow = () => {
+    if (!isFitAvailable) return;
     addItem(
       {
         productId: product.id,
@@ -116,7 +142,7 @@ export function ProductDetailPage() {
         unitPrice: activeUnitPrice,
         weightGrams: product.weight_grams,
         deliveryEstimate,
-        fit: product.fit,
+        fit: selectedFit,
         color: selectedColor,
         size: selectedSize,
         quantity,
@@ -258,6 +284,58 @@ export function ProductDetailPage() {
                 <span aria-hidden="true">🚚</span>
                 <span>Estimated Delivery: {deliveryEstimate}</span>
               </div>
+
+              {/* Fit Selector (Regular Fit & Oversized Fit) right below Price */}
+              <div className="pt-4 space-y-2" data-testid="pdp-fit-selector">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.16em] font-semibold text-[#6E675F]">
+                    Select Fit
+                  </span>
+                  <span className="font-bold text-[#141414]">
+                    {selectedFit === 'regular' ? 'Regular Fit' : 'Oversized Fit'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { key: 'regular' as GarmentFit, label: 'Regular Fit' },
+                      { key: 'oversized' as GarmentFit, label: 'Oversized Fit' },
+                    ] as const
+                  ).map((opt) => {
+                    const cfg = fitPricing[opt.key];
+                    const available = cfg.enabled !== false;
+                    const optPrice = getProductFitSizePrice(product, opt.key, selectedSize);
+                    const isSelected = selectedFit === opt.key && available;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        disabled={!available}
+                        data-testid={`fit-option-${opt.key}`}
+                        onClick={() => available && setSelectedFit(opt.key)}
+                        className={`rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-[#141414] text-white border-[#141414] shadow-sm'
+                            : available
+                              ? 'bg-[#FAF6EE] text-[#141414] border-[#DFD6C7] hover:border-[#A68555]'
+                              : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        <p className="text-[11px] font-bold uppercase tracking-[0.1em]">
+                          {opt.label}
+                        </p>
+                        <p
+                          className={`text-xs font-bold mt-0.5 ${
+                            isSelected ? 'text-[#DFC18D]' : available ? 'text-[#8C6B3F]' : 'text-slate-400'
+                          }`}
+                        >
+                          {available ? `₹${optPrice.toLocaleString('en-IN')}` : 'Unavailable'}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <p className="text-sm text-[#575049] leading-relaxed">{product.description}</p>
@@ -396,22 +474,24 @@ export function ProductDetailPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  disabled={product.stock_quantity <= 0}
+                  disabled={product.stock_quantity <= 0 || !isFitAvailable}
                   onClick={handleAddToCart}
                   className="py-4 rounded-full bg-[#141414] text-white text-xs font-bold uppercase tracking-[0.16em] hover:bg-[#342F2A] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <ShoppingBag className="w-4 h-4" />
-                  Add to Cart
+                  {isFitAvailable ? 'Add to Cart' : 'Fit Unavailable'}
                 </button>
 
                 <button
                   type="button"
-                  disabled={product.stock_quantity <= 0}
+                  disabled={product.stock_quantity <= 0 || !isFitAvailable}
                   onClick={handleBuyNow}
                   className="py-4 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.16em] shadow-md shadow-[#9E7E52]/20 hover:bg-[#856840] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Zap className="w-4 h-4" />
-                  Buy Now · ₹{(activeUnitPrice * quantity).toLocaleString('en-IN')}
+                  {isFitAvailable
+                    ? `Buy Now · ₹${(activeUnitPrice * quantity).toLocaleString('en-IN')}`
+                    : 'Fit Unavailable'}
                 </button>
               </div>
             </div>
@@ -463,7 +543,7 @@ export function ProductDetailPage() {
       <SizeChartModal
         open={showSizeChart}
         onClose={() => setShowSizeChart(false)}
-        initialFit={product.fit}
+        initialFit={selectedFit}
         regularChartUrl={siteSettings.size_chart_regular_url}
         oversizedChartUrl={siteSettings.size_chart_oversized_url}
       />

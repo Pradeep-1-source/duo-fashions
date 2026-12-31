@@ -245,6 +245,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       items: Array<{
         productId: string;
         productName: string;
+        fit?: 'regular' | 'oversized';
         colorName: string;
         colorHex: string;
         size: string;
@@ -320,6 +321,30 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const productMap = new Map((dbProducts ?? []).map((p: any) => [p.id, p]));
+    const needsFitFallback = (dbProducts ?? []).some((p: any) => !p.fit_pricing);
+    let cloudFitMap: Record<string, any> = {};
+    if (needsFitFallback) {
+      try {
+        const { data: fitFiles } = await supabase.storage
+          .from('product-images')
+          .list('storefront', { limit: 10, sortBy: { column: 'name', order: 'desc' } });
+        const latestFit = (fitFiles ?? []).find((f: any) =>
+          String(f.name).startsWith('fit-pricing-')
+        );
+        if (latestFit) {
+          const { data: pub } = supabase.storage
+            .from('product-images')
+            .getPublicUrl(`storefront/${latestFit.name}`);
+          if (pub?.publicUrl) {
+            const fitResp = await fetch(`${pub.publicUrl}?t=${Date.now()}`);
+            if (fitResp.ok) cloudFitMap = (await fitResp.json()) as Record<string, any>;
+          }
+        }
+      } catch {
+        // non-blocking fallback
+      }
+    }
+
     const customSurcharge = Number(settings?.customization_surcharge ?? 250);
     const effectiveDelivery =
       deliveryEstimate || settings?.default_delivery_estimate || '5–8 Business Days';
@@ -334,13 +359,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: `Product not found: ${item.productName}` });
       }
       const qty = Math.max(1, Math.floor(Number(item.quantity)));
+      const fitKey: 'regular' | 'oversized' =
+        item.fit === 'regular' || item.fit === 'oversized'
+          ? item.fit
+          : dbProd.fit === 'regular'
+            ? 'regular'
+            : 'oversized';
+      const cloudExt = cloudFitMap[dbProd.id];
+      const fitPricing =
+        dbProd.fit_pricing && typeof dbProd.fit_pricing === 'object'
+          ? dbProd.fit_pricing
+          : cloudExt?.fit_pricing;
+      const fitCfg = fitPricing?.[fitKey];
+
+      if (fitCfg && fitCfg.enabled === false) {
+        return res.status(400).json({
+          error: `${fitKey === 'regular' ? 'Regular Fit' : 'Oversized Fit'} is currently unavailable for ${dbProd.name}.`,
+        });
+      }
+
+      const fitSizePrice = Number(fitCfg?.size_prices?.[item.size]);
+      const fitBasePrice = Number(fitCfg?.price);
       const sizeMap =
-        dbProd.size_prices && typeof dbProd.size_prices === 'object' ? dbProd.size_prices : {};
+        dbProd.size_prices && typeof dbProd.size_prices === 'object'
+          ? dbProd.size_prices
+          : cloudExt?.size_prices ?? {};
       const configuredSizePrice = Number(sizeMap[item.size]);
+
       const basePrice =
-        !Number.isNaN(configuredSizePrice) && configuredSizePrice > 0
-          ? configuredSizePrice
-          : Number(dbProd.price);
+        !Number.isNaN(fitSizePrice) && fitSizePrice > 0
+          ? fitSizePrice
+          : !Number.isNaN(fitBasePrice) && fitBasePrice > 0
+            ? fitBasePrice
+            : !Number.isNaN(configuredSizePrice) && configuredSizePrice > 0
+              ? configuredSizePrice
+              : Number(dbProd.price);
 
       const unitPrice = item.isCustomized ? basePrice + customSurcharge : basePrice;
       const unitWeight = Number(dbProd.weight_grams);
@@ -352,6 +405,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       validatedItems.push({
         ...item,
+        fit: fitKey,
         productName: dbProd.name,
         quantity: qty,
         unitPrice,
@@ -519,27 +573,47 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     for (const vi of validatedItems) {
-      const { data: itemRow, error: itemErr } = await supabase
+      const baseOrderItem = {
+        order_id: orderRow.id,
+        product_id: vi.productId,
+        product_name: vi.productName,
+        color_name: vi.colorName,
+        color_hex: vi.colorHex,
+        size: vi.size,
+        quantity: vi.quantity,
+        unit_price: vi.unitPrice,
+        line_total: vi.lineTotal,
+        unit_weight_grams: vi.unitWeightGrams,
+        line_weight_grams: vi.lineWeightGrams,
+        is_customized: vi.isCustomized,
+        product_image: vi.productImage ?? null,
+      };
+      let itemRow: any = null;
+      const { data: fullItem, error: itemErr } = await supabase
         .from('order_items')
-        .insert({
-          order_id: orderRow.id,
-          product_id: vi.productId,
-          product_name: vi.productName,
-          color_name: vi.colorName,
-          color_hex: vi.colorHex,
-          size: vi.size,
-          quantity: vi.quantity,
-          unit_price: vi.unitPrice,
-          line_total: vi.lineTotal,
-          unit_weight_grams: vi.unitWeightGrams,
-          line_weight_grams: vi.lineWeightGrams,
-          is_customized: vi.isCustomized,
-          product_image: vi.productImage ?? null,
-        })
+        .insert({ ...baseOrderItem, fit: vi.fit })
         .select()
         .single();
-
-      if (itemErr) throw itemErr;
+      if (itemErr) {
+        const msg = String(itemErr.message || '');
+        if (
+          itemErr.code === 'PGRST204' ||
+          itemErr.code === '42703' ||
+          msg.includes('column')
+        ) {
+          const { data: fallbackItem, error: fbErr } = await supabase
+            .from('order_items')
+            .insert(baseOrderItem)
+            .select()
+            .single();
+          if (fbErr) throw fbErr;
+          itemRow = fallbackItem;
+        } else {
+          throw itemErr;
+        }
+      } else {
+        itemRow = fullItem;
+      }
 
       if (vi.isCustomized && vi.customDesign && itemRow) {
         await supabase.from('custom_designs').insert({

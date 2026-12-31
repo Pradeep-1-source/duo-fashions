@@ -4,6 +4,7 @@ import {
   OrderRecord,
   OrderStatus,
   Product,
+  ProductFitPricing,
   RecentPurchaseNotice,
   ShippingRule,
   SiteSettings,
@@ -66,8 +67,71 @@ const LOCAL_KEYS = {
   ORDERS: 'df_orders_v1',
   SETTINGS: 'df_site_settings_v1',
   SETTINGS_EXTENDED: 'df_site_settings_ext_v1',
+  PRODUCT_FIT_PRICING: 'df_product_fit_pricing_v1',
   STUDIO_FALLBACK: 'df_studio_products_v1',
 };
+
+interface ProductExtCacheEntry {
+  fit_pricing?: ProductFitPricing;
+  size_prices?: Record<string, number>;
+  delivery_estimate?: string;
+}
+
+type ProductExtCacheMap = Record<string, ProductExtCacheEntry>;
+
+async function fetchCloudProductFitMap(supabase: any): Promise<ProductExtCacheMap> {
+  try {
+    const { data: files } = await supabase.storage
+      .from('product-images')
+      .list('storefront', { limit: 15, sortBy: { column: 'name', order: 'desc' } });
+    const latest = (files ?? []).find((f: any) => String(f.name).startsWith('fit-pricing-'));
+    if (!latest) return {};
+    const { data: pub } = supabase.storage
+      .from('product-images')
+      .getPublicUrl(`storefront/${latest.name}`);
+    if (!pub?.publicUrl) return {};
+    const resp = await fetch(`${pub.publicUrl}?t=${Date.now()}`);
+    if (!resp.ok) return {};
+    return (await resp.json()) as ProductExtCacheMap;
+  } catch {
+    return {};
+  }
+}
+
+async function saveCloudProductFitEntry(
+  supabase: any,
+  productId: string,
+  entry: ProductExtCacheEntry
+): Promise<void> {
+  try {
+    const currentCloud = await fetchCloudProductFitMap(supabase);
+    const localMap = readLocal<ProductExtCacheMap>(LOCAL_KEYS.PRODUCT_FIT_PRICING, {});
+    const merged: ProductExtCacheMap = {
+      ...localMap,
+      ...currentCloud,
+      [productId]: entry,
+    };
+    writeLocal(LOCAL_KEYS.PRODUCT_FIT_PRICING, merged);
+
+    const { data: existingFiles } = await supabase.storage
+      .from('product-images')
+      .list('storefront', { limit: 25 });
+    const oldPaths = (existingFiles ?? [])
+      .filter((f: any) => String(f.name).startsWith('fit-pricing-'))
+      .map((f: any) => `storefront/${f.name}`);
+    if (oldPaths.length > 0) {
+      await supabase.storage.from('product-images').remove(oldPaths);
+    }
+    const blob = new Blob([JSON.stringify(merged)], { type: 'application/json' });
+    await supabase.storage
+      .from('product-images')
+      .upload(`storefront/fit-pricing-${Date.now()}.json`, blob, {
+        contentType: 'application/json',
+      });
+  } catch {
+    // non-blocking best-effort storage sync
+  }
+}
 
 function readLocal<T>(key: string, fallback: T): T {
   try {
@@ -87,7 +151,18 @@ function writeLocal<T>(key: string, value: T): void {
   }
 }
 
-function mapProductRow(row: any): Product {
+function mapProductRow(row: any, extMap?: ProductExtCacheMap): Product {
+  const localExt = readLocal<ProductExtCacheMap>(LOCAL_KEYS.PRODUCT_FIT_PRICING, {});
+  const ext = extMap?.[row.id] ?? localExt[row.id];
+  const resolvedSizePrices =
+    row.size_prices && typeof row.size_prices === 'object'
+      ? row.size_prices
+      : ext?.size_prices;
+  const resolvedFitPricing =
+    row.fit_pricing && typeof row.fit_pricing === 'object'
+      ? row.fit_pricing
+      : ext?.fit_pricing;
+
   return {
     id: row.id,
     category_id: row.category_id,
@@ -98,11 +173,11 @@ function mapProductRow(row: any): Product {
     description: row.description,
     price: Number(row.price),
     base_price: row.base_price != null ? Number(row.base_price) : Number(row.price),
-    size_prices:
-      row.size_prices && typeof row.size_prices === 'object' ? row.size_prices : undefined,
+    size_prices: resolvedSizePrices,
+    fit_pricing: resolvedFitPricing,
     compare_at_price: row.compare_at_price ? Number(row.compare_at_price) : undefined,
     weight_grams: Number(row.weight_grams),
-    delivery_estimate: row.delivery_estimate ?? undefined,
+    delivery_estimate: row.delivery_estimate ?? ext?.delivery_estimate ?? undefined,
     fit: row.fit,
     is_studio_only: Boolean(row.is_studio_only),
     is_customizable: Boolean(row.is_customizable),
@@ -244,7 +319,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (prodRes.data.some((row: any) => typeof row.is_studio_only === 'boolean')) {
           setStudioColumnReady(true);
         }
-        setStorefrontProducts(prodRes.data.map(mapProductRow));
+        const needsFitMap = prodRes.data.some((row: any) => row.fit_pricing === undefined);
+        const cloudFitMap = needsFitMap ? await fetchCloudProductFitMap(supabase) : undefined;
+        setStorefrontProducts(prodRes.data.map((r: any) => mapProductRow(r, cloudFitMap)));
       }
 
       if (shipRes.data && shipRes.data.length > 0) {
@@ -438,7 +515,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (data.some((row: any) => typeof row.is_studio_only === 'boolean')) {
         setStudioColumnReady(true);
       }
-      setAdminProductList(data.map(mapProductRow));
+      const needsFitMap = data.some((row: any) => row.fit_pricing === undefined);
+      const cloudFitMap = needsFitMap ? await fetchCloudProductFitMap(supabase) : undefined;
+      setAdminProductList(data.map((r: any) => mapProductRow(r, cloudFitMap)));
     }
   }, []);
 
@@ -532,6 +611,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         price: product.price,
         base_price: product.base_price ?? product.price,
         size_prices: product.size_prices ?? {},
+        fit_pricing: product.fit_pricing ?? null,
         compare_at_price: product.compare_at_price ?? null,
         weight_grams: product.weight_grams,
         delivery_estimate: product.delivery_estimate || null,
@@ -549,10 +629,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         print_style: product.print_style ?? null,
         is_active: product.is_active ?? true,
       };
+      let savedRow: any = null;
       const { data, error } = await supabase.from('products').upsert(payload).select().single();
       if (error) {
-        // If 003/002 columns aren't migrated yet for a 3D Studio item, keep local studio fallback in sync cleanly
-        if (product.is_studio_only && error.message?.includes('column')) {
+        const msg = String(error.message || '');
+        const isSchemaMismatch =
+          error.code === 'PGRST204' ||
+          error.code === '42703' ||
+          msg.includes('column') ||
+          msg.includes('schema cache');
+
+        if (!isSchemaMismatch) {
+          throw error;
+        }
+
+        // If 003/005 columns aren't migrated yet for a 3D Studio item, keep local studio fallback in sync cleanly
+        if (product.is_studio_only) {
           const fallbackItem: Product = {
             ...product,
             is_studio_only: true,
@@ -569,20 +661,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           });
           return;
         }
-        throw error;
+
+        // Pre-005 Normal Product fallback: upsert 001 columns and persist fit_pricing/size_prices to Supabase Storage
+        const basePayload = {
+          id: isUuid ? product.id : undefined,
+          category_id: product.category_id,
+          name: product.name,
+          slug: product.slug,
+          description: product.description,
+          price: product.price,
+          compare_at_price: product.compare_at_price ?? null,
+          weight_grams: product.weight_grams,
+          fit: product.fit,
+          is_customizable: product.is_customizable,
+          is_featured: product.is_featured,
+          is_trending: product.is_trending,
+          is_new_arrival: product.is_new_arrival,
+          stock_quantity: product.stock_quantity,
+          available_colors: product.available_colors,
+          available_sizes: product.available_sizes,
+          size_stock: product.size_stock ?? {},
+          card_bg: product.card_bg ?? null,
+          print_style: product.print_style ?? null,
+          is_active: product.is_active ?? true,
+        };
+        const { data: baseData, error: baseErr } = await supabase
+          .from('products')
+          .upsert(basePayload)
+          .select()
+          .single();
+        if (baseErr) throw baseErr;
+        savedRow = baseData;
+        if (savedRow?.id) {
+          await saveCloudProductFitEntry(supabase, savedRow.id, {
+            fit_pricing: product.fit_pricing,
+            size_prices: product.size_prices,
+            delivery_estimate: product.delivery_estimate || undefined,
+          });
+        }
+      } else {
+        savedRow = data;
       }
 
-      if (data) {
+      if (savedRow) {
         const { error: delImgErr } = await supabase
           .from('product_images')
           .delete()
-          .eq('product_id', data.id);
+          .eq('product_id', savedRow.id);
         if (delImgErr) throw delImgErr;
 
         if (product.images.length > 0) {
           const { error: insImgErr } = await supabase.from('product_images').insert(
             product.images.map((img, idx) => ({
-              product_id: data.id,
+              product_id: savedRow.id,
               storage_path: img.storage_path || '',
               url: img.url,
               alt_text: img.alt_text || product.name,

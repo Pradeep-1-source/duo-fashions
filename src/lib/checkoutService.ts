@@ -43,6 +43,7 @@ export async function prepareOrderPayloadItems(items: CartItem[]) {
         return {
           productId: item.productId,
           productName: item.productName,
+          fit: item.fit,
           colorName: item.color.name,
           colorHex: item.color.hex,
           size: item.size,
@@ -145,6 +146,7 @@ export async function prepareOrderPayloadItems(items: CartItem[]) {
       return {
         productId: item.productId,
         productName: item.productName,
+        fit: item.fit,
         colorName: item.color.name,
         colorHex: item.color.hex,
         size: item.size,
@@ -312,6 +314,7 @@ export function buildSandboxVerifiedOrder(params: {
       order_id: orderId,
       product_id: i.productId,
       product_name: i.productName,
+      fit: i.fit,
       color_name: i.color.name,
       color_hex: i.color.hex,
       size: i.size,

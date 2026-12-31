@@ -34,6 +34,7 @@ import {
   buildWhatsAppUrl,
   calculateShippingByWeight,
   INDIAN_STATES,
+  resolveProductFitPricing,
 } from '../../lib/shipping';
 import { STANDARD_COLORS } from '../../data/seedCatalog';
 import {
@@ -43,6 +44,7 @@ import {
   OrderRecord,
   OrderStatus,
   Product,
+  ProductFitPricing,
   ProductImage,
   ShippingRegionType,
   ShippingRule,
@@ -456,6 +458,10 @@ export function AdminDashboardPage() {
       available_sizes: ['S', 'M', 'L', 'XL'],
       size_stock: { S: 25, M: 25, L: 25, XL: 25 },
       size_prices: {},
+      fit_pricing: {
+        regular: { enabled: true, price: 1199, size_prices: {} },
+        oversized: { enabled: true, price: 1499, size_prices: {} },
+      },
       images: [],
     });
   };
@@ -471,6 +477,7 @@ export function AdminDashboardPage() {
       base_price: p.base_price ?? p.price,
       size_stock: sizeStock,
       size_prices: { ...(p.size_prices ?? {}) },
+      fit_pricing: resolveProductFitPricing(p),
     });
   };
 
@@ -522,6 +529,44 @@ export function AdminDashboardPage() {
       ...editingProduct,
       size_prices: nextPrices,
     });
+  };
+
+  const updateProductFitOption = (
+    fitKey: GarmentFit,
+    patch: Partial<ProductFitPricing['regular']>
+  ) => {
+    if (!editingProduct) return;
+    const baseFallback = Number(editingProduct.price ?? 1499);
+    const currentFp: ProductFitPricing = editingProduct.fit_pricing ?? {
+      regular: { enabled: true, price: baseFallback, size_prices: {} },
+      oversized: { enabled: true, price: baseFallback, size_prices: {} },
+    };
+    setEditingProduct({
+      ...editingProduct,
+      fit_pricing: {
+        ...currentFp,
+        [fitKey]: {
+          ...currentFp[fitKey],
+          ...patch,
+        },
+      },
+    });
+  };
+
+  const updateProductFitSizePrice = (fitKey: GarmentFit, sz: string, val: string) => {
+    if (!editingProduct) return;
+    const baseFallback = Number(editingProduct.price ?? 1499);
+    const currentFp: ProductFitPricing = editingProduct.fit_pricing ?? {
+      regular: { enabled: true, price: baseFallback, size_prices: {} },
+      oversized: { enabled: true, price: baseFallback, size_prices: {} },
+    };
+    const nextFitSizes = { ...(currentFp[fitKey].size_prices ?? {}) };
+    if (val === '') {
+      delete nextFitSizes[sz];
+    } else {
+      nextFitSizes[sz] = Math.max(1, Number(val));
+    }
+    updateProductFitOption(fitKey, { size_prices: nextFitSizes });
   };
 
   const toggleProductColor = (color: ColorOption) => {
@@ -651,6 +696,21 @@ export function AdminDashboardPage() {
         ? editingProduct.available_sizes
         : ['S', 'M', 'L', 'XL'];
 
+    const defaultFit = (editingProduct.fit as GarmentFit) || 'oversized';
+    const rawFallbackPrice = Number(editingProduct.price ?? 1299);
+    const normalizedFitPricing: ProductFitPricing = editingProduct.fit_pricing ?? {
+      regular: { enabled: true, price: rawFallbackPrice, size_prices: {} },
+      oversized: { enabled: true, price: rawFallbackPrice, size_prices: {} },
+    };
+    const primaryFitPrice =
+      normalizedFitPricing[defaultFit]?.enabled
+        ? Number(normalizedFitPricing[defaultFit].price || rawFallbackPrice)
+        : normalizedFitPricing.regular.enabled
+          ? Number(normalizedFitPricing.regular.price || rawFallbackPrice)
+          : normalizedFitPricing.oversized.enabled
+            ? Number(normalizedFitPricing.oversized.price || rawFallbackPrice)
+            : rawFallbackPrice;
+
     const fullProduct: Product = {
       id: editingProduct.id || `prod-${Date.now()}`,
       category_id: cat?.id || 'cat-oversized',
@@ -659,15 +719,16 @@ export function AdminDashboardPage() {
       name: editingProduct.name,
       slug,
       description: editingProduct.description || '',
-      base_price: Number(editingProduct.base_price ?? editingProduct.price ?? 1299),
-      price: Number(editingProduct.price ?? 1299),
+      base_price: Number(editingProduct.base_price ?? primaryFitPrice),
+      price: primaryFitPrice,
       size_prices: editingProduct.size_prices ?? {},
+      fit_pricing: normalizedFitPricing,
       compare_at_price: editingProduct.compare_at_price
         ? Number(editingProduct.compare_at_price)
         : undefined,
       weight_grams: Number(editingProduct.weight_grams ?? 250),
       delivery_estimate: editingProduct.delivery_estimate?.trim() || undefined,
-      fit: (editingProduct.fit as GarmentFit) || 'oversized',
+      fit: defaultFit,
       print_style: editingProduct.print_style || cat?.name,
       card_bg: editingProduct.card_bg || '#F3ECE1',
       is_customizable: editingProduct.is_customizable ?? true,
@@ -1263,6 +1324,116 @@ export function AdminDashboardPage() {
                   </label>
                 </div>
 
+                {/* Fit Availability & Separate Regular Fit / Oversized Fit Pricing */}
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
+                      Fit Availability & Pricing (Regular Fit vs Oversized Fit)
+                    </span>
+                    <span className="text-[11px] text-[#6B7280]">
+                      Enable or disable each fit independently, set separate fit prices, and
+                      optionally override size-wise prices under each fit.
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(
+                      [
+                        { key: 'regular' as GarmentFit, title: 'Regular Fit' },
+                        { key: 'oversized' as GarmentFit, title: 'Oversized Fit' },
+                      ] as const
+                    ).map((fitOpt) => {
+                      const fp = editingProduct.fit_pricing?.[fitOpt.key] ?? {
+                        enabled: true,
+                        price: Number(editingProduct.price ?? 1499),
+                        size_prices: {},
+                      };
+                      const activeSizes = editingProduct.available_sizes ?? ['S', 'M', 'L', 'XL'];
+                      return (
+                        <div
+                          key={fitOpt.key}
+                          className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                            fp.enabled
+                              ? 'bg-white border-[#C8AE86]'
+                              : 'bg-white/60 border-[#DFD6C7] opacity-75'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#141414] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                data-testid={`fit-enable-${fitOpt.key}`}
+                                checked={fp.enabled}
+                                onChange={(e) =>
+                                  updateProductFitOption(fitOpt.key, {
+                                    enabled: e.target.checked,
+                                  })
+                                }
+                                className="w-4 h-4 accent-[#9E7E52]"
+                              />
+                              <span>{fitOpt.title}</span>
+                            </label>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                fp.enabled
+                                  ? 'bg-[#E3F5EC] text-[#059669]'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {fp.enabled ? 'Available' : 'Disabled'}
+                            </span>
+                          </div>
+
+                          <label className="block space-y-1 text-xs">
+                            <span className="uppercase tracking-[0.1em] font-semibold text-[#5C564E] block">
+                              {fitOpt.title} Price (₹) *
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              disabled={!fp.enabled}
+                              data-testid={`fit-price-${fitOpt.key}`}
+                              value={fp.price}
+                              onChange={(e) =>
+                                updateProductFitOption(fitOpt.key, {
+                                  price: Math.max(1, Number(e.target.value)),
+                                })
+                              }
+                              className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3 py-2 text-sm font-bold disabled:opacity-50"
+                            />
+                          </label>
+
+                          {fp.enabled && activeSizes.length > 0 && (
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#8C6B3F] block">
+                                Optional Size-Wise {fitOpt.title} Prices (blank = ₹{fp.price})
+                              </span>
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                                {activeSizes.map((sz) => (
+                                  <label key={sz} className="block space-y-0.5 text-[10px]">
+                                    <span className="font-bold text-[#5C564E] block">{sz}</span>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      placeholder={String(fp.price)}
+                                      value={fp.size_prices?.[sz] ?? ''}
+                                      data-testid={`fit-size-price-${fitOpt.key}-${sz}`}
+                                      onChange={(e) =>
+                                        updateProductFitSizePrice(fitOpt.key, sz, e.target.value)
+                                      }
+                                      className="w-full rounded-lg border border-[#DFD6C7] bg-[#FBF8F3] px-1.5 py-1 text-xs font-semibold"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Colour Options Section */}
                 <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1640,6 +1811,22 @@ export function AdminDashboardPage() {
                           <span className="block text-[10px] text-[#6B7280] line-through">
                             ₹{p.compare_at_price.toLocaleString('en-IN')}
                           </span>
+                        )}
+                        {p.fit_pricing && (
+                          <div className="mt-1 space-y-0.5 text-[10px] text-[#5C564E] font-normal">
+                            <p>
+                              Reg:{' '}
+                              {p.fit_pricing.regular.enabled
+                                ? `₹${p.fit_pricing.regular.price}`
+                                : 'Off'}
+                            </p>
+                            <p>
+                              Ov:{' '}
+                              {p.fit_pricing.oversized.enabled
+                                ? `₹${p.fit_pricing.oversized.price}`
+                                : 'Off'}
+                            </p>
+                          </div>
                         )}
                       </td>
                       <td className="p-4">

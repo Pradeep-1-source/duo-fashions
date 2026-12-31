@@ -137,6 +137,7 @@ export function OrderConfirmationPage() {
                       <div>
                         <p className="font-bold">{item.product_name}</p>
                         <p className="text-[#6B7280]">
+                          {item.fit ? `${item.fit === 'regular' ? 'Regular Fit' : 'Oversized Fit'} · ` : ''}
                           {item.color_name} · Size {item.size} · Qty {item.quantity} (
                           {item.line_weight_grams}g)
                         </p>

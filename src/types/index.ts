@@ -58,6 +58,17 @@ export interface ProductVariant {
   price_adjustment: number;
 }
 
+export interface FitOptionPricing {
+  enabled: boolean;
+  price: number;
+  size_prices?: Record<string, number>;
+}
+
+export interface ProductFitPricing {
+  regular: FitOptionPricing;
+  oversized: FitOptionPricing;
+}
+
 export interface Product {
   id: string;
   category_id: string;
@@ -69,6 +80,7 @@ export interface Product {
   price: number;
   base_price?: number;
   size_prices?: Record<string, number>;
+  fit_pricing?: ProductFitPricing;
   compare_at_price?: number;
   weight_grams: number;
   delivery_estimate?: string;
@@ -204,6 +216,7 @@ export interface OrderItemRecord {
   order_id: string;
   product_id: string;
   product_name: string;
+  fit?: GarmentFit | null;
   color_name: string;
   color_hex: string;
   size: string;

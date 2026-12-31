@@ -54,6 +54,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           (i) =>
             !i.isCustomized &&
             i.productId === incoming.productId &&
+            i.fit === incoming.fit &&
             i.color.name === incoming.color.name &&
             i.size === incoming.size
         );

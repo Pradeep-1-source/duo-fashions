@@ -118,6 +118,10 @@ export function CartDrawer() {
                             {item.color.name}
                           </span>
                           <span>·</span>
+                          <span>
+                            {item.fit === 'regular' ? 'Regular Fit' : 'Oversized Fit'}
+                          </span>
+                          <span>·</span>
                           <span>Size {item.size}</span>
                           <span>·</span>
                           <span>{item.weightGrams}g ea</span>

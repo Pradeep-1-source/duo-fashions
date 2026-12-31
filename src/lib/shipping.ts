@@ -1,5 +1,7 @@
 import {
+  GarmentFit,
   Product,
+  ProductFitPricing,
   ShippingCalculationResult,
   ShippingLocation,
   ShippingRule,
@@ -95,9 +97,107 @@ export function getProductSizePrice(product: Product, size: string): number {
 }
 
 /**
- * Returns lowest configured starting price across sizes (for listing/studio selector).
+ * Resolves normalized Regular Fit and Oversized Fit availability & pricing for a product.
+ * Falls back cleanly for legacy products without an explicit `fit_pricing` payload.
+ */
+export function resolveProductFitPricing(product: Product): ProductFitPricing {
+  const basePrice = Number(product.price || 0);
+  const fp = product.fit_pricing;
+
+  const normalizeOption = (
+    opt: Partial<{ enabled: boolean; price: number; size_prices?: Record<string, number> }> | undefined,
+    fallbackPrice: number
+  ) => ({
+    enabled: opt?.enabled !== false,
+    price:
+      typeof opt?.price === 'number' && !Number.isNaN(opt.price) && opt.price > 0
+        ? Number(opt.price)
+        : fallbackPrice,
+    size_prices:
+      opt?.size_prices && typeof opt.size_prices === 'object'
+        ? opt.size_prices
+        : product.size_prices
+          ? { ...product.size_prices }
+          : {},
+  });
+
+  if (fp && (fp.regular || fp.oversized)) {
+    return {
+      regular: normalizeOption(fp.regular, basePrice),
+      oversized: normalizeOption(fp.oversized, basePrice),
+    };
+  }
+
+  return {
+    regular: {
+      enabled: true,
+      price: basePrice,
+      size_prices: product.size_prices ? { ...product.size_prices } : {},
+    },
+    oversized: {
+      enabled: true,
+      price: basePrice,
+      size_prices: product.size_prices ? { ...product.size_prices } : {},
+    },
+  };
+}
+
+/**
+ * Returns default selectable fit for a product, preferring its primary `fit` when enabled.
+ */
+export function getProductDefaultFit(product: Product): GarmentFit {
+  const fp = resolveProductFitPricing(product);
+  if (fp[product.fit]?.enabled) return product.fit;
+  if (fp.regular.enabled) return 'regular';
+  if (fp.oversized.enabled) return 'oversized';
+  return product.fit;
+}
+
+/**
+ * Returns the price for a given product fit and size, checking per-fit size overrides first.
+ */
+export function getProductFitSizePrice(
+  product: Product,
+  fit: GarmentFit,
+  size: string
+): number {
+  const fp = resolveProductFitPricing(product);
+  const fitConfig = fp[fit];
+  const fitSizeOverride = fitConfig?.size_prices?.[size];
+  if (
+    typeof fitSizeOverride === 'number' &&
+    !Number.isNaN(fitSizeOverride) &&
+    fitSizeOverride > 0
+  ) {
+    return fitSizeOverride;
+  }
+  if (
+    typeof fitConfig?.price === 'number' &&
+    !Number.isNaN(fitConfig.price) &&
+    fitConfig.price > 0
+  ) {
+    return fitConfig.price;
+  }
+  return getProductSizePrice(product, size);
+}
+
+/**
+ * Returns the lowest active starting price across enabled fits & sizes.
  */
 export function getProductStartingPrice(product: Product): number {
+  if (product.fit_pricing) {
+    const fp = resolveProductFitPricing(product);
+    const candidatePrices: number[] = [];
+    (['regular', 'oversized'] as const).forEach((f) => {
+      if (!fp[f].enabled) return;
+      candidatePrices.push(fp[f].price);
+      for (const sz of product.available_sizes) {
+        const p = fp[f].size_prices?.[sz];
+        if (typeof p === 'number' && !Number.isNaN(p) && p > 0) candidatePrices.push(p);
+      }
+    });
+    if (candidatePrices.length > 0) return Math.min(...candidatePrices);
+  }
   if (product.size_prices) {
     const valid = Object.entries(product.size_prices)
       .filter(([sz, p]) => product.available_sizes.includes(sz) && typeof p === 'number' && p >= 0)
