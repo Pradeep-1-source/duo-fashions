@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { StoreProvider } from './context/StoreContext';
 import { CartProvider } from './context/CartContext';
 import { Navbar } from './components/layout/Navbar';
@@ -79,8 +79,11 @@ function AppShell() {
             <Route path="/cancellations" element={<RefundReturnPolicyPage />} />
             <Route path="/shipping-policy" element={<ShippingPolicyPage />} />
             <Route path="/contact" element={<ContactPage />} />
+            <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
+            <Route path="/admin/" element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
             <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+            <Route path="/admin/*" element={<Navigate to="/admin/dashboard" replace />} />
           </Routes>
         </Suspense>
       </main>
