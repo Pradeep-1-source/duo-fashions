@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useStore } from '../../context/StoreContext';
-import { Code2, ExternalLink, Instagram, Mail, Phone, Sparkles } from 'lucide-react';
+import { Instagram, Mail, Phone, Sparkles } from 'lucide-react';
 
 export function Footer() {
   const { categories, siteSettings } = useStore();
@@ -137,51 +137,35 @@ export function Footer() {
         </div>
       </div>
 
-      {/* Premium Developer Details Card */}
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 pb-10">
+      {/* Simple Clean Developer Credit Line */}
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 pb-6">
         <div
           data-testid="footer-developer-card"
-          className="rounded-[22px] border border-[#C8AE86]/25 bg-gradient-to-r from-white/[0.05] via-white/[0.03] to-[#C8AE86]/[0.06] px-5 py-5 sm:px-7 sm:py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-lg"
+          className="pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-[#D6CFC5]"
         >
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#C8AE86]/15 border border-[#C8AE86]/30 text-[#DFC18D] flex items-center justify-center shrink-0">
-              <Code2 className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#DFC18D]">
-                Crafted & Developed By
-              </p>
-              <p className="font-display text-sm sm:text-base font-bold tracking-wide text-white mt-0.5">
-                GrowWithPR · Digital Studio & Web Engineering
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <p className="font-medium text-white">Developed by GrowWith.PR</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#A89F91]">
             <a
               href="https://www.instagram.com/growwith.pr/?hl=en"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-[#F3ECE1] hover:border-[#DFC18D] hover:text-[#DFC18D] transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-[#D2BA96] transition-colors"
             >
-              <Instagram className="w-3.5 h-3.5 text-[#DFC18D]" />
+              <Instagram className="w-3.5 h-3.5 text-[#D2BA96]" />
               <span>@growwith.pr</span>
-              <ExternalLink className="w-3 h-3 opacity-60" />
             </a>
-
             <a
               href="tel:+917305053083"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.06] border border-white/15 text-[#F3ECE1] hover:border-[#DFC18D] hover:text-[#DFC18D] transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-[#D2BA96] transition-colors"
             >
-              <Phone className="w-3.5 h-3.5 text-[#DFC18D]" />
+              <Phone className="w-3.5 h-3.5 text-[#D2BA96]" />
               <span>7305053083</span>
             </a>
-
             <a
               href="mailto:Growwithprofficial@gmail.com"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#C8AE86]/15 border border-[#C8AE86]/35 text-[#F8EFE2] hover:bg-[#C8AE86] hover:text-[#141414] transition-colors"
+              className="inline-flex items-center gap-1.5 hover:text-[#D2BA96] transition-colors"
             >
-              <Mail className="w-3.5 h-3.5" />
+              <Mail className="w-3.5 h-3.5 text-[#D2BA96]" />
               <span>Growwithprofficial@gmail.com</span>
             </a>
           </div>
