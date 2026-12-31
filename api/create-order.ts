@@ -5,6 +5,9 @@ import crypto from 'node:crypto';
 interface ShippingRuleRow {
   id: string;
   name: string;
+  region_type?: string | null;
+  state_name?: string | null;
+  city_name?: string | null;
   min_weight_grams: number;
   max_weight_grams: number | null;
   base_charge: number;
@@ -14,20 +17,92 @@ interface ShippingRuleRow {
   sort_order: number;
 }
 
-function calculateShippingServer(totalWeightGrams: number, rules: ShippingRuleRow[]): number {
-  if (totalWeightGrams <= 0) return 0;
+const NORTH_INDIA_STATES = new Set([
+  'delhi',
+  'new delhi',
+  'nct of delhi',
+  'haryana',
+  'punjab',
+  'uttar pradesh',
+  'rajasthan',
+  'uttarakhand',
+  'himachal pradesh',
+  'jammu and kashmir',
+  'ladakh',
+  'chandigarh',
+  'madhya pradesh',
+  'bihar',
+  'jharkhand',
+]);
+
+function normalizePlace(v?: string | null): string {
+  return (v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function normalizeCity(v?: string | null): string {
+  const c = normalizePlace(v);
+  if (c === 'bengaluru' || c === 'bangalore urban' || c === 'bangalore rural') {
+    return 'bangalore';
+  }
+  return c;
+}
+
+function matchesWeight(weightGrams: number, r: ShippingRuleRow): boolean {
+  return weightGrams >= r.min_weight_grams && (r.max_weight_grams === null || weightGrams <= r.max_weight_grams);
+}
+
+function calculateRegionalShippingServer(
+  totalWeightGrams: number,
+  rules: ShippingRuleRow[],
+  state: string,
+  city: string
+): { available: boolean; charge: number; reason?: string } {
+  if (totalWeightGrams <= 0) return { available: true, charge: 0 };
+
   const active = [...rules]
     .filter((r) => r.is_active)
     .sort((a, b) => a.min_weight_grams - b.min_weight_grams || a.sort_order - b.sort_order);
 
-  if (active.length === 0) return 0;
+  const stateNorm = normalizePlace(state);
+  const cityNorm = normalizeCity(city);
 
   let matched = active.find(
     (r) =>
-      totalWeightGrams >= r.min_weight_grams &&
-      (r.max_weight_grams === null || totalWeightGrams <= r.max_weight_grams)
+      (r.region_type ?? 'weight_only') === 'city_state' &&
+      normalizePlace(r.state_name) === stateNorm &&
+      Boolean(cityNorm) &&
+      normalizeCity(r.city_name) === cityNorm &&
+      matchesWeight(totalWeightGrams, r)
   );
-  if (!matched) matched = active[active.length - 1];
+
+  if (!matched) {
+    matched = active.find(
+      (r) =>
+        (r.region_type ?? 'weight_only') === 'state' &&
+        normalizePlace(r.state_name) === stateNorm &&
+        matchesWeight(totalWeightGrams, r)
+    );
+  }
+
+  if (!matched && NORTH_INDIA_STATES.has(stateNorm)) {
+    matched = active.find(
+      (r) => (r.region_type ?? 'weight_only') === 'zone_north' && matchesWeight(totalWeightGrams, r)
+    );
+  }
+
+  if (!matched) {
+    matched = active.find(
+      (r) => (r.region_type ?? 'weight_only') === 'weight_only' && matchesWeight(totalWeightGrams, r)
+    );
+  }
+
+  if (!matched) {
+    return {
+      available: false,
+      charge: 0,
+      reason: `Shipping rate for ${totalWeightGrams}g to ${city}, ${state} is not configured.`,
+    };
+  }
 
   let charge = Number(matched.base_charge);
   if (
@@ -42,7 +117,8 @@ function calculateShippingServer(totalWeightGrams: number, rules: ShippingRuleRo
     const steps = Math.ceil(excessGrams / matched.extra_weight_step_grams);
     charge += steps * Number(matched.extra_charge_per_step);
   }
-  return Math.round(charge * 100) / 100;
+
+  return { available: true, charge: Math.round(charge * 100) / 100 };
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -55,20 +131,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const rzpKeyId = process.env.RAZORPAY_KEY_ID;
   const rzpKeySecret = process.env.RAZORPAY_KEY_SECRET;
 
-  if (!supabaseUrl || !supabaseServiceKey || !rzpKeyId || !rzpKeySecret) {
+  if (!supabaseUrl || !supabaseServiceKey) {
     return res.status(503).json({
-      error:
-        'Server payment credentials are not configured (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET).',
+      error: 'Server database credentials are not configured (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).',
     });
   }
 
   try {
-    const { idempotencyKey, customer, items } = req.body as {
+    const { idempotencyKey, customer, items, deliveryEstimate, mode } = req.body as {
       idempotencyKey: string;
+      mode?: 'razorpay' | 'price_confirmation';
+      deliveryEstimate?: string;
       customer: {
         customerName: string;
         mobileNumber: string;
         email?: string;
+        doorNumber?: string;
+        street?: string;
+        area?: string;
         fullAddress: string;
         city: string;
         state: string;
@@ -87,8 +167,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }>;
     };
 
-    if (!idempotencyKey || !customer?.customerName || !customer?.mobileNumber || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ error: 'Invalid checkout payload' });
+    if (
+      !idempotencyKey ||
+      !customer?.customerName?.trim() ||
+      !customer?.mobileNumber?.trim() ||
+      !customer?.city?.trim() ||
+      !customer?.state?.trim() ||
+      !/^[1-9][0-9]{5}$/.test((customer?.pincode || '').trim()) ||
+      !Array.isArray(items) ||
+      items.length === 0
+    ) {
+      return res.status(400).json({ error: 'Invalid or incomplete delivery address / checkout payload' });
+    }
+
+    const isPriceConfirmation = mode === 'price_confirmation';
+    if (!isPriceConfirmation && (!rzpKeyId || !rzpKeySecret)) {
+      return res.status(503).json({
+        error: 'Razorpay server keys (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET) are not configured.',
+      });
     }
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
@@ -96,7 +192,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // 1. Prevent duplicate order creation via idempotency key
     const { data: existingOrder } = await supabase
       .from('orders')
-      .select('id, order_number, razorpay_order_id, grand_total')
+      .select('id, order_number, razorpay_order_id, grand_total, subtotal, total_weight_grams, shipping_charge, price_confirmation_required')
       .eq('idempotency_key', idempotencyKey)
       .maybeSingle();
 
@@ -104,23 +200,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({
         orderId: existingOrder.id,
         orderNumber: existingOrder.order_number,
+        priceConfirmationRequired: existingOrder.price_confirmation_required,
         razorpayOrderId: existingOrder.razorpay_order_id,
         amountPaise: Math.round(Number(existingOrder.grand_total) * 100),
         currency: 'INR',
         keyId: rzpKeyId,
+        subtotal: Number(existingOrder.subtotal),
+        totalWeightGrams: Number(existingOrder.total_weight_grams),
+        shippingCharge: Number(existingOrder.shipping_charge),
+        grandTotal: Number(existingOrder.grand_total),
       });
     }
 
-    // 2. Fetch authoritative products, shipping rules & settings from PostgreSQL
+    // 2. Fetch authoritative products (including size_prices), shipping rules & settings
     const productIds = [...new Set(items.map((i) => i.productId))];
     const [{ data: dbProducts }, { data: dbShippingRules }, { data: settings }] = await Promise.all([
-      supabase.from('products').select('id, name, price, weight_grams, is_customizable').in('id', productIds),
+      supabase
+        .from('products')
+        .select('id, name, price, size_prices, weight_grams, is_customizable')
+        .in('id', productIds),
       supabase.from('shipping_rules').select('*').eq('is_active', true),
-      supabase.from('site_settings').select('customization_surcharge').limit(1).maybeSingle(),
+      supabase
+        .from('site_settings')
+        .select('customization_surcharge, default_delivery_estimate')
+        .limit(1)
+        .maybeSingle(),
     ]);
 
-    const productMap = new Map((dbProducts ?? []).map((p) => [p.id, p]));
+    const productMap = new Map((dbProducts ?? []).map((p: any) => [p.id, p]));
     const customSurcharge = Number(settings?.customization_surcharge ?? 250);
+    const effectiveDelivery =
+      deliveryEstimate || settings?.default_delivery_estimate || '5–8 Business Days';
 
     let subtotal = 0;
     let totalWeightGrams = 0;
@@ -132,7 +242,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: `Product not found: ${item.productName}` });
       }
       const qty = Math.max(1, Math.floor(Number(item.quantity)));
-      const basePrice = Number(dbProd.price);
+      const sizeMap =
+        dbProd.size_prices && typeof dbProd.size_prices === 'object' ? dbProd.size_prices : {};
+      const configuredSizePrice = Number(sizeMap[item.size]);
+      const basePrice =
+        !Number.isNaN(configuredSizePrice) && configuredSizePrice > 0
+          ? configuredSizePrice
+          : Number(dbProd.price);
+
       const unitPrice = item.isCustomized ? basePrice + customSurcharge : basePrice;
       const unitWeight = Number(dbProd.weight_grams);
       const lineTotal = Math.round(unitPrice * qty * 100) / 100;
@@ -152,46 +269,68 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // 3. Authoritative server-side weight-slab shipping calculation
-    const shippingCharge = calculateShippingServer(
+    // 3. Authoritative server-side regional + weight shipping calculation
+    const shippingCheck = calculateRegionalShippingServer(
       totalWeightGrams,
-      (dbShippingRules ?? []) as ShippingRuleRow[]
+      (dbShippingRules ?? []) as ShippingRuleRow[],
+      customer.state,
+      customer.city
     );
+    if (!shippingCheck.available) {
+      return res.status(400).json({
+        error:
+          shippingCheck.reason ||
+          'Shipping rate is unavailable for this state/weight combination.',
+      });
+    }
+
+    const shippingCharge = shippingCheck.charge;
     const grandTotal = Math.round((subtotal + shippingCharge) * 100) / 100;
     const amountPaise = Math.round(grandTotal * 100);
 
-    // 4. Create Razorpay Order via Razorpay Orders REST API
     const orderNumber = `DF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto
       .randomBytes(2)
       .toString('hex')
       .toUpperCase()}`;
 
-    const authHeader = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
-    const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
-      method: 'POST',
-      headers: {
-        Authorization: `Basic ${authHeader}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: 'INR',
-        receipt: orderNumber,
-        notes: {
-          customer_name: customer.customerName,
-          total_weight_grams: String(totalWeightGrams),
-        },
-      }),
-    });
+    let rzpOrderId: string | null = null;
+    let rzpPayload: unknown = null;
 
-    const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
-    if (!rzpRes.ok || !rzpData.id) {
-      return res.status(502).json({
-        error: rzpData.error?.description ?? 'Failed to create Razorpay order',
+    if (!isPriceConfirmation) {
+      const authHeader = Buffer.from(`${rzpKeyId}:${rzpKeySecret}`).toString('base64');
+      const rzpRes = await fetch('https://api.razorpay.com/v1/orders', {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${authHeader}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          amount: amountPaise,
+          currency: 'INR',
+          receipt: orderNumber,
+          notes: {
+            customer_name: customer.customerName,
+            state: customer.state,
+            city: customer.city,
+            total_weight_grams: String(totalWeightGrams),
+          },
+        }),
       });
+
+      const rzpData = (await rzpRes.json()) as { id?: string; error?: { description?: string } };
+      if (!rzpRes.ok || !rzpData.id) {
+        return res.status(502).json({
+          error: rzpData.error?.description ?? 'Failed to create Razorpay order',
+        });
+      }
+      rzpOrderId = rzpData.id;
+      rzpPayload = rzpData;
     }
 
-    // 5. Persist pending order + items + custom designs + payment transaction
+    const combinedAddress =
+      customer.fullAddress ||
+      [customer.doorNumber, customer.street, customer.area].filter(Boolean).join(', ');
+
     const { data: orderRow, error: orderErr } = await supabase
       .from('orders')
       .insert({
@@ -200,17 +339,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         customer_name: customer.customerName,
         mobile_number: customer.mobileNumber,
         email: customer.email || null,
-        full_address: customer.fullAddress,
+        door_number: customer.doorNumber || null,
+        street: customer.street || null,
+        area: customer.area || null,
+        full_address: combinedAddress,
         city: customer.city,
         state: customer.state,
         pincode: customer.pincode,
+        delivery_estimate: effectiveDelivery,
+        price_confirmation_required: isPriceConfirmation,
         subtotal,
         total_weight_grams: totalWeightGrams,
         shipping_charge: shippingCharge,
         grand_total: grandTotal,
-        order_status: 'pending',
-        payment_status: 'pending',
-        razorpay_order_id: rzpData.id,
+        order_status: isPriceConfirmation ? 'price_confirmation_required' : 'pending',
+        payment_status: isPriceConfirmation ? 'awaiting_confirmation' : 'pending',
+        razorpay_order_id: rzpOrderId,
       })
       .select()
       .single();
@@ -253,20 +397,23 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
     }
 
-    await supabase.from('payment_transactions').insert({
-      order_id: orderRow.id,
-      gateway: 'razorpay',
-      razorpay_order_id: rzpData.id,
-      amount: grandTotal,
-      currency: 'INR',
-      status: 'created',
-      raw_payload: rzpData,
-    });
+    if (rzpOrderId) {
+      await supabase.from('payment_transactions').insert({
+        order_id: orderRow.id,
+        gateway: 'razorpay',
+        razorpay_order_id: rzpOrderId,
+        amount: grandTotal,
+        currency: 'INR',
+        status: 'created',
+        raw_payload: rzpPayload,
+      });
+    }
 
     return res.status(200).json({
       orderId: orderRow.id,
       orderNumber,
-      razorpayOrderId: rzpData.id,
+      priceConfirmationRequired: isPriceConfirmation,
+      razorpayOrderId: rzpOrderId ?? undefined,
       amountPaise,
       currency: 'INR',
       keyId: rzpKeyId,
@@ -278,7 +425,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   } catch (err) {
     console.error('create-order error:', err);
     return res.status(500).json({
-      error: err instanceof Error ? err.message : 'Internal server error',
+      error: err instanceof Error ? err.message : 'Unexpected server error',
     });
   }
 }

@@ -38,6 +38,15 @@ interface StoreContextValue {
   saveShippingRule: (rule: ShippingRule) => Promise<void>;
   deleteShippingRule: (ruleId: string) => Promise<void>;
   updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
+  updateOrderPriceApproval: (
+    orderId: string,
+    payload: {
+      priceConfirmationRequired: boolean;
+      approvedFinalPrice?: number | null;
+      adminPriceNotes?: string;
+      orderStatus?: OrderStatus;
+    }
+  ) => Promise<void>;
   recordLocalOrder: (order: OrderRecord) => void;
   updateSiteSettings: (settings: SiteSettings) => Promise<void>;
 }
@@ -78,8 +87,12 @@ function mapProductRow(row: any): Product {
     slug: row.slug,
     description: row.description,
     price: Number(row.price),
+    base_price: row.base_price != null ? Number(row.base_price) : Number(row.price),
+    size_prices:
+      row.size_prices && typeof row.size_prices === 'object' ? row.size_prices : undefined,
     compare_at_price: row.compare_at_price ? Number(row.compare_at_price) : undefined,
     weight_grams: Number(row.weight_grams),
+    delivery_estimate: row.delivery_estimate ?? undefined,
     fit: row.fit,
     is_customizable: Boolean(row.is_customizable),
     is_featured: Boolean(row.is_featured),
@@ -182,13 +195,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (shipRes.data && shipRes.data.length > 0) {
-        setShippingRules(
-          shipRes.data.map((r: any) => ({
-            ...r,
-            base_charge: Number(r.base_charge),
-            extra_charge_per_step: r.extra_charge_per_step ? Number(r.extra_charge_per_step) : null,
-          }))
+        const mappedRules: ShippingRule[] = shipRes.data.map((r: any) => ({
+          ...r,
+          region_type: r.region_type || 'weight_only',
+          state_name: r.state_name ?? null,
+          city_name: r.city_name ?? null,
+          base_charge: Number(r.base_charge),
+          extra_charge_per_step: r.extra_charge_per_step ? Number(r.extra_charge_per_step) : null,
+        }));
+        const hasRegional = mappedRules.some(
+          (r) =>
+            r.region_type === 'state' ||
+            r.region_type === 'city_state' ||
+            r.region_type === 'zone_north'
         );
+        setShippingRules(hasRegional ? mappedRules : SEED_SHIPPING_RULES);
+      } else {
+        setShippingRules(SEED_SHIPPING_RULES);
       }
 
       if (settingsRes.data) {
@@ -196,6 +219,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...SEED_SITE_SETTINGS,
           ...settingsRes.data,
           customization_surcharge: Number(settingsRes.data.customization_surcharge ?? 250),
+          default_delivery_estimate:
+            settingsRes.data.default_delivery_estimate ||
+            SEED_SITE_SETTINGS.default_delivery_estimate,
+          whatsapp_number:
+            settingsRes.data.whatsapp_number || SEED_SITE_SETTINGS.whatsapp_number,
+          whatsapp_message:
+            settingsRes.data.whatsapp_message || SEED_SITE_SETTINGS.whatsapp_message,
           customizer_colors: Array.isArray(settingsRes.data.customizer_colors)
             ? settingsRes.data.customizer_colors
             : SEED_SITE_SETTINGS.customizer_colors,
@@ -310,8 +340,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         slug: product.slug,
         description: product.description,
         price: product.price,
+        base_price: product.base_price ?? product.price,
+        size_prices: product.size_prices ?? {},
         compare_at_price: product.compare_at_price ?? null,
         weight_grams: product.weight_grams,
+        delivery_estimate: product.delivery_estimate || null,
         fit: product.fit,
         is_customizable: product.is_customizable,
         is_featured: product.is_featured,
@@ -461,6 +494,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const { error } = await supabase.from('shipping_rules').upsert({
         id: rule.id.startsWith('new-') ? undefined : rule.id,
         name: rule.name,
+        region_type: rule.region_type ?? 'state',
+        state_name: rule.state_name ?? null,
+        city_name: rule.city_name ?? null,
         min_weight_grams: rule.min_weight_grams,
         max_weight_grams: rule.max_weight_grams,
         base_charge: rule.base_charge,
@@ -476,8 +512,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setShippingRules((prev) => {
       const exists = prev.some((r) => r.id === rule.id);
+      const savedId = rule.id.startsWith('new-') ? `ship-${Date.now()}` : rule.id;
+      const nextRule = { ...rule, id: savedId };
       const next = (
-        exists ? prev.map((r) => (r.id === rule.id ? rule : r)) : [...prev, rule]
+        exists ? prev.map((r) => (r.id === rule.id ? nextRule : r)) : [...prev, nextRule]
       ).sort((a, b) => a.min_weight_grams - b.min_weight_grams);
       writeLocal(LOCAL_KEYS.SHIPPING, next);
       return next;
@@ -514,6 +552,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setOrders((prev) => {
       const next = prev.map((o) => (o.id === orderId ? { ...o, order_status: status } : o));
+      writeLocal(LOCAL_KEYS.ORDERS, next);
+      return next;
+    });
+  };
+
+  const updateOrderPriceApproval = async (
+    orderId: string,
+    payload: {
+      priceConfirmationRequired: boolean;
+      approvedFinalPrice?: number | null;
+      adminPriceNotes?: string;
+      orderStatus?: OrderStatus;
+    }
+  ) => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const updatePatch: Record<string, unknown> = {
+        price_confirmation_required: payload.priceConfirmationRequired,
+        approved_final_price: payload.approvedFinalPrice ?? null,
+        admin_price_notes: payload.adminPriceNotes ?? null,
+      };
+      if (payload.orderStatus) {
+        updatePatch.order_status = payload.orderStatus;
+      }
+      if (
+        payload.approvedFinalPrice !== undefined &&
+        payload.approvedFinalPrice !== null &&
+        payload.orderStatus === 'price_approved'
+      ) {
+        updatePatch.grand_total = payload.approvedFinalPrice;
+      }
+      const { error } = await supabase.from('orders').update(updatePatch).eq('id', orderId);
+      if (error) throw error;
+      await refreshOrders();
+      return;
+    }
+
+    setOrders((prev) => {
+      const next = prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              price_confirmation_required: payload.priceConfirmationRequired,
+              approved_final_price: payload.approvedFinalPrice ?? null,
+              admin_price_notes: payload.adminPriceNotes ?? null,
+              order_status: payload.orderStatus ?? o.order_status,
+              grand_total:
+                payload.approvedFinalPrice != null && payload.orderStatus === 'price_approved'
+                  ? payload.approvedFinalPrice
+                  : o.grand_total,
+            }
+          : o
+      );
       writeLocal(LOCAL_KEYS.ORDERS, next);
       return next;
     });
@@ -573,6 +664,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         saveShippingRule,
         deleteShippingRule,
         updateOrderStatus,
+        updateOrderPriceApproval,
         recordLocalOrder,
         updateSiteSettings,
       }}

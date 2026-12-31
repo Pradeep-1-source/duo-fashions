@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { CartItem, ShippingCalculationResult } from '../types';
+import { CartItem, ShippingCalculationResult, ShippingLocation } from '../types';
 import { calculateShippingByWeight } from '../lib/shipping';
 import { useStore } from './StoreContext';
 
@@ -7,10 +7,12 @@ interface CartContextValue {
   items: CartItem[];
   isDrawerOpen: boolean;
   setDrawerOpen: (open: boolean) => void;
-  addItem: (item: Omit<CartItem, 'id'>) => void;
+  addItem: (item: Omit<CartItem, 'id'>, options?: { openDrawer?: boolean }) => void;
   updateQuantity: (itemId: string, quantity: number) => void;
   removeItem: (itemId: string) => void;
   clearCart: () => void;
+  shippingLocation: ShippingLocation;
+  setShippingLocation: (loc: ShippingLocation) => void;
   itemCount: number;
   subtotal: number;
   totalWeightGrams: number;
@@ -25,6 +27,7 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { shippingRules } = useStore();
   const [isDrawerOpen, setDrawerOpen] = useState(false);
+  const [shippingLocation, setShippingLocation] = useState<ShippingLocation>({});
 
   const [items, setItems] = useState<CartItem[]>(() => {
     try {
@@ -43,7 +46,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
-  const addItem = (incoming: Omit<CartItem, 'id'>) => {
+  const addItem = (incoming: Omit<CartItem, 'id'>, options?: { openDrawer?: boolean }) => {
     setItems((prev) => {
       // Merge identical non-customized items; keep customized tees separate so each custom print is preserved
       if (!incoming.isCustomized) {
@@ -68,7 +71,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       };
       return [...prev, newItem];
     });
-    setDrawerOpen(true);
+    if (options?.openDrawer !== false) {
+      setDrawerOpen(true);
+    }
   };
 
   const updateQuantity = (itemId: string, quantity: number) => {
@@ -105,8 +110,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const shipping = useMemo(
-    () => calculateShippingByWeight(totalWeightGrams, shippingRules),
-    [totalWeightGrams, shippingRules]
+    () => calculateShippingByWeight(totalWeightGrams, shippingRules, shippingLocation),
+    [totalWeightGrams, shippingRules, shippingLocation]
   );
 
   const grandTotal = useMemo(
@@ -124,6 +129,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         updateQuantity,
         removeItem,
         clearCart,
+        shippingLocation,
+        setShippingLocation,
         itemCount,
         subtotal,
         totalWeightGrams,

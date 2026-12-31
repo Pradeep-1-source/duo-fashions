@@ -2,13 +2,26 @@ export type GarmentFit = 'oversized' | 'regular';
 
 export type OrderStatus =
   | 'pending'
+  | 'price_confirmation_required'
+  | 'price_approved'
   | 'confirmed'
   | 'printing'
   | 'shipped'
   | 'delivered'
   | 'cancelled';
 
-export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type PaymentStatus =
+  | 'pending'
+  | 'awaiting_confirmation'
+  | 'paid'
+  | 'failed'
+  | 'refunded';
+
+export type ShippingRegionType =
+  | 'state'
+  | 'city_state'
+  | 'zone_north'
+  | 'weight_only';
 
 export interface ColorOption {
   name: string;
@@ -54,8 +67,11 @@ export interface Product {
   slug: string;
   description: string;
   price: number;
+  base_price?: number;
+  size_prices?: Record<string, number>;
   compare_at_price?: number;
   weight_grams: number;
+  delivery_estimate?: string;
   fit: GarmentFit;
   is_customizable: boolean;
   is_featured: boolean;
@@ -112,6 +128,7 @@ export interface CartItem {
   productImage: string;
   unitPrice: number;
   weightGrams: number;
+  deliveryEstimate?: string;
   fit: GarmentFit;
   color: ColorOption;
   size: string;
@@ -123,6 +140,9 @@ export interface CartItem {
 export interface ShippingRule {
   id: string;
   name: string;
+  region_type?: ShippingRegionType;
+  state_name?: string | null;
+  city_name?: string | null;
   min_weight_grams: number;
   max_weight_grams: number | null; // null = open-ended ("above X grams")
   base_charge: number;
@@ -132,9 +152,16 @@ export interface ShippingRule {
   sort_order: number;
 }
 
+export interface ShippingLocation {
+  state?: string;
+  city?: string;
+}
+
 export interface ShippingCalculationResult {
   totalWeightGrams: number;
   shippingCharge: number;
+  shippingAvailable: boolean;
+  locationRequired?: boolean;
   matchedRule: ShippingRule | null;
   breakdownText: string;
 }
@@ -143,6 +170,9 @@ export interface OrderCustomerInput {
   customerName: string;
   mobileNumber: string;
   email?: string;
+  doorNumber: string;
+  street: string;
+  area: string;
   fullAddress: string;
   city: string;
   state: string;
@@ -193,10 +223,17 @@ export interface OrderRecord {
   customer_name: string;
   mobile_number: string;
   email?: string | null;
+  door_number?: string | null;
+  street?: string | null;
+  area?: string | null;
   full_address: string;
   city: string;
   state: string;
   pincode: string;
+  delivery_estimate?: string | null;
+  price_confirmation_required?: boolean;
+  approved_final_price?: number | null;
+  admin_price_notes?: string | null;
   subtotal: number;
   total_weight_grams: number;
   shipping_charge: number;
@@ -218,5 +255,8 @@ export interface SiteSettings {
   free_shipping_threshold: number | null;
   currency_symbol: string;
   announcement_text: string;
+  default_delivery_estimate?: string;
+  whatsapp_number?: string;
+  whatsapp_message?: string;
   customizer_colors?: ColorOption[];
 }

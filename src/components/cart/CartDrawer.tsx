@@ -249,7 +249,11 @@ export function CartDrawer() {
                     <p className="text-[11px] text-[#6B7280] mt-0.5">{shipping.breakdownText}</p>
                   </div>
                   <span className="font-bold shrink-0 text-[#141414]" data-testid="cart-shipping">
-                    ₹{shipping.shippingCharge.toLocaleString('en-IN')}
+                    {shipping.shippingAvailable
+                      ? `₹${shipping.shippingCharge.toLocaleString('en-IN')}`
+                      : shipping.locationRequired
+                        ? 'At Checkout'
+                        : 'Rate Pending'}
                   </span>
                 </div>
 

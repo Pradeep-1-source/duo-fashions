@@ -1,51 +1,80 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Minus, Plus, RotateCcw, ShoppingBag, Sparkles, Check } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Minus,
+  Plus,
+  RotateCcw,
+  ShoppingBag,
+  Sparkles,
+  Check,
+  AlertCircle,
+  Truck,
+  Zap,
+} from 'lucide-react';
 import { CameraPreset, TShirtCanvas } from '../components/three/TShirtCanvas';
 import { ArtworkUploaderPanel } from '../components/customizer/ArtworkUploaderPanel';
 import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { STANDARD_COLORS } from '../data/seedCatalog';
 import { generateFlatShirtPreviewDataUrl } from '../lib/three/fabricTextures';
-import { ColorOption, GarmentFit, SideArtwork } from '../types';
+import { getProductSizePrice, getProductStartingPrice } from '../lib/shipping';
+import { ColorOption, Product, SideArtwork } from '../types';
 
 export function CustomizePage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { products, siteSettings } = useStore();
   const { addItem } = useCart();
 
+  // Only show admin-enabled customization products that are active & in stock
+  const customizableProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => p.is_customizable && p.is_active !== false && Number(p.stock_quantity) > 0
+      ),
+    [products]
+  );
+
   const linkedSlug = searchParams.get('product');
-  const linkedProduct = useMemo(
-    () => products.find((p) => p.slug === linkedSlug) ?? null,
-    [products, linkedSlug]
-  );
 
-  const oversizedBase = useMemo(
-    () =>
-      products.find((p) => p.fit === 'oversized' && p.is_customizable) ??
-      products[0],
-    [products]
-  );
-  const regularBase = useMemo(
-    () =>
-      products.find((p) => p.fit === 'regular' && p.is_customizable) ??
-      products[0],
-    [products]
-  );
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
 
-  const [fit, setFit] = useState<GarmentFit>(linkedProduct?.fit ?? 'oversized');
+  const activeBaseProduct: Product | undefined = useMemo(() => {
+    if (customizableProducts.length === 0) return undefined;
+    if (selectedProductId) {
+      const byId = customizableProducts.find((p) => p.id === selectedProductId);
+      if (byId) return byId;
+    }
+    if (linkedSlug) {
+      const bySlug = customizableProducts.find((p) => p.slug === linkedSlug);
+      if (bySlug) return bySlug;
+    }
+    return customizableProducts[0];
+  }, [customizableProducts, selectedProductId, linkedSlug]);
 
-  const activeBaseProduct = useMemo(() => {
-    if (linkedProduct && linkedProduct.fit === fit) return linkedProduct;
-    return fit === 'oversized' ? oversizedBase : regularBase;
-  }, [fit, linkedProduct, oversizedBase, regularBase]);
+  useEffect(() => {
+    if (activeBaseProduct && !selectedProductId) {
+      setSelectedProductId(activeBaseProduct.id);
+    }
+  }, [activeBaseProduct, selectedProductId]);
+
+  const fit = activeBaseProduct?.fit ?? 'oversized';
 
   const colorOptions: ColorOption[] = useMemo(() => {
+    if (activeBaseProduct?.available_colors?.length) {
+      if (siteSettings.customizer_colors && siteSettings.customizer_colors.length > 0) {
+        const allowedNames = new Set(
+          siteSettings.customizer_colors.map((c) => c.name.toLowerCase())
+        );
+        const intersection = activeBaseProduct.available_colors.filter((c) =>
+          allowedNames.has(c.name.toLowerCase())
+        );
+        if (intersection.length > 0) return intersection;
+      }
+      return activeBaseProduct.available_colors;
+    }
     if (siteSettings.customizer_colors && siteSettings.customizer_colors.length > 0) {
       return siteSettings.customizer_colors;
-    }
-    if (activeBaseProduct?.available_colors?.length) {
-      return activeBaseProduct.available_colors;
     }
     return STANDARD_COLORS;
   }, [siteSettings.customizer_colors, activeBaseProduct]);
@@ -66,12 +95,22 @@ export function CustomizePage() {
     }
   }, [colorOptions, selectedColor.name]);
 
-  const sizeOptions = activeBaseProduct?.available_sizes ?? ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const sizeOptions =
+    activeBaseProduct?.available_sizes && activeBaseProduct.available_sizes.length > 0
+      ? activeBaseProduct.available_sizes
+      : ['S', 'M', 'L', 'XL', 'XXL'];
+
   const [selectedSize, setSelectedSize] = useState<string>(
     searchParams.get('size') || 'L'
   );
-  const [quantity, setQuantity] = useState<number>(1);
 
+  useEffect(() => {
+    if (!sizeOptions.includes(selectedSize) && sizeOptions[0]) {
+      setSelectedSize(sizeOptions[0]);
+    }
+  }, [sizeOptions, selectedSize]);
+
+  const [quantity, setQuantity] = useState<number>(1);
   const [frontArtwork, setFrontArtwork] = useState<SideArtwork | null>(null);
   const [backArtwork, setBackArtwork] = useState<SideArtwork | null>(null);
   const [cameraView, setCameraView] = useState<CameraPreset>('front');
@@ -81,12 +120,19 @@ export function CustomizePage() {
   const [addingToCart, setAddingToCart] = useState(false);
   const [addedToast, setAddedToast] = useState(false);
 
-  const basePrice = activeBaseProduct?.price ?? 1499;
+  // Price strictly driven by Supabase size_prices or base/selling price — zero hardcoded prices
+  const sizeUnitBasePrice = activeBaseProduct
+    ? getProductSizePrice(activeBaseProduct, selectedSize)
+    : 0;
   const hasCustomArtwork = Boolean(frontArtwork || backArtwork);
-  const surcharge = hasCustomArtwork ? Number(siteSettings.customization_surcharge ?? 250) : 0;
-  const unitPrice = basePrice + surcharge;
+  const surcharge = hasCustomArtwork ? Number(siteSettings.customization_surcharge ?? 0) : 0;
+  const unitPrice = sizeUnitBasePrice + surcharge;
   const totalPrice = unitPrice * quantity;
   const unitWeightGrams = activeBaseProduct?.weight_grams ?? (fit === 'oversized' ? 250 : 200);
+  const deliveryEstimate =
+    activeBaseProduct?.delivery_estimate ||
+    siteSettings.default_delivery_estimate ||
+    '5–8 Business Days';
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +156,7 @@ export function CustomizePage() {
     setCameraView('front');
   };
 
-  const handleAddToCart = async () => {
+  const pushConfiguredItemToCart = async (goToCheckout: boolean) => {
     if (!activeBaseProduct) return;
     setAddingToCart(true);
     try {
@@ -119,39 +165,68 @@ export function CustomizePage() {
         generateFlatShirtPreviewDataUrl(selectedColor.hex, backArtwork, 'back'),
       ]);
 
-      addItem({
-        productId: activeBaseProduct.id,
-        productName: hasCustomArtwork
-          ? `${activeBaseProduct.name} (Custom Print)`
-          : activeBaseProduct.name,
-        productSlug: activeBaseProduct.slug,
-        productImage: finalFront || activeBaseProduct.images[0]?.url || '/images/tee-coral-print.png',
-        unitPrice,
-        weightGrams: unitWeightGrams,
-        fit,
-        color: selectedColor,
-        size: selectedSize,
-        quantity,
-        isCustomized: hasCustomArtwork,
-        customization: hasCustomArtwork
-          ? {
-              fit,
-              color: selectedColor,
-              size: selectedSize,
-              front: frontArtwork,
-              back: backArtwork,
-              frontPreviewDataUrl: finalFront,
-              backPreviewDataUrl: finalBack,
-            }
-          : undefined,
-      });
+      addItem(
+        {
+          productId: activeBaseProduct.id,
+          productName: hasCustomArtwork
+            ? `${activeBaseProduct.name} (Custom Print)`
+            : activeBaseProduct.name,
+          productSlug: activeBaseProduct.slug,
+          productImage: finalFront || activeBaseProduct.images[0]?.url || '/images/tee-coral-print.png',
+          unitPrice,
+          weightGrams: unitWeightGrams,
+          deliveryEstimate,
+          fit,
+          color: selectedColor,
+          size: selectedSize,
+          quantity,
+          isCustomized: hasCustomArtwork,
+          customization: hasCustomArtwork
+            ? {
+                fit,
+                color: selectedColor,
+                size: selectedSize,
+                front: frontArtwork,
+                back: backArtwork,
+                frontPreviewDataUrl: finalFront,
+                backPreviewDataUrl: finalBack,
+              }
+            : undefined,
+        },
+        { openDrawer: !goToCheckout }
+      );
 
-      setAddedToast(true);
-      setTimeout(() => setAddedToast(false), 2600);
+      if (goToCheckout) {
+        navigate('/checkout');
+      } else {
+        setAddedToast(true);
+        setTimeout(() => setAddedToast(false), 2600);
+      }
     } finally {
       setAddingToCart(false);
     }
   };
+
+  if (customizableProducts.length === 0) {
+    return (
+      <div className="min-h-[65vh] studio-glow-bg flex items-center justify-center px-4 text-center">
+        <div className="max-w-md rounded-[26px] bg-white border border-[#E4D9C8] p-8 space-y-4 shadow-xs">
+          <h1 className="font-display text-2xl font-bold uppercase text-[#141414]">
+            3D Studio Currently Unavailable
+          </h1>
+          <p className="text-sm text-[#5C564E]">
+            No T-shirts are currently enabled for custom 3D printing by the store administrator.
+          </p>
+          <Link
+            to="/shop"
+            className="inline-flex px-6 py-3 rounded-full bg-[#141414] text-white text-xs font-bold uppercase tracking-[0.16em]"
+          >
+            Browse Ready Collection
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen studio-glow-bg text-[#141414]">
@@ -167,7 +242,7 @@ export function CustomizePage() {
               Customize Your T-Shirt
             </h1>
           </div>
-          <div className="flex items-center gap-6 text-xs text-[#5C564E]">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#5C564E]">
             <div className="bg-[#F3ECE1] px-4 py-2 rounded-2xl border border-[#E4D9C8]">
               <span className="block text-[10px] uppercase tracking-[0.14em] text-[#6B7280]">
                 Garment Weight
@@ -176,11 +251,17 @@ export function CustomizePage() {
                 {unitWeightGrams}g / unit ({unitWeightGrams * quantity}g total)
               </span>
             </div>
-            <div className="bg-[#EFE5D5] px-4 py-2 rounded-2xl border border-[#FFD1C2]">
-              <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8C6B3F] font-semibold">
-                Total Estimate
+            <div className="bg-[#F3ECE1] px-4 py-2 rounded-2xl border border-[#E4D9C8]">
+              <span className="block text-[10px] uppercase tracking-[0.14em] text-[#6B7280]">
+                Estimated Delivery
               </span>
-              <span className="font-display text-lg font-bold text-[#141414]">
+              <span className="font-bold text-[#141414]">{deliveryEstimate}</span>
+            </div>
+            <div className="bg-[#EFE5D5] px-4 py-2 rounded-2xl border border-[#D4B990]">
+              <span className="block text-[10px] uppercase tracking-[0.14em] text-[#8C6B3F] font-semibold">
+                Total ({selectedSize})
+              </span>
+              <span className="font-display text-lg font-bold text-[#141414]" data-testid="customizer-total-price">
                 ₹{totalPrice.toLocaleString('en-IN')}
               </span>
             </div>
@@ -251,9 +332,9 @@ export function CustomizePage() {
                 <p className="text-[10px] uppercase tracking-[0.18em] text-[#8C6B3F] font-bold">
                   Configuration Summary
                 </p>
-                <div className="flex justify-between">
-                  <span className="text-[#6B7280]">Silhouette</span>
-                  <span className="font-bold capitalize">{fit} Fit</span>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#6B7280]">Base Garment</span>
+                  <span className="font-bold text-right truncate">{activeBaseProduct?.name}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Color</span>
@@ -268,7 +349,7 @@ export function CustomizePage() {
                 <div className="flex justify-between">
                   <span className="text-[#6B7280]">Size · Qty</span>
                   <span className="font-bold">
-                    {selectedSize} · {quantity} pcs
+                    {selectedSize} (₹{sizeUnitBasePrice.toLocaleString('en-IN')}) · {quantity} pcs
                   </span>
                 </div>
               </div>
@@ -285,67 +366,62 @@ export function CustomizePage() {
 
         {/* Right Controls Column */}
         <div className="lg:col-span-5 space-y-5">
-          {/* STEP 1: Select T-Shirt Silhouette, Color, Size, Quantity */}
+          {/* STEP 1: Select Admin-Enabled T-Shirt, Color, Size & Size-Wise Price, Quantity */}
           <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-5 shadow-xs">
             <div>
               <span className="inline-block px-3 py-0.5 rounded-full bg-[#F2E8D8] text-[#7A5C34] text-[10px] font-bold uppercase tracking-[0.16em]">
                 Step 1 · Garment Foundation
               </span>
               <h2 className="font-display text-base font-bold uppercase tracking-[0.1em] mt-1.5">
-                Select T-Shirt
+                Select 3D Studio T-Shirt
               </h2>
             </div>
 
-            {/* Fit Selection */}
-            <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  {
-                    id: 'oversized',
-                    title: 'Oversized T-Shirt',
-                    meta: `${oversizedBase?.weight_grams ?? 250}g · Drop Shoulder`,
-                    price: oversizedBase?.price ?? 1499,
-                  },
-                  {
-                    id: 'regular',
-                    title: 'Regular T-Shirt',
-                    meta: `${regularBase?.weight_grams ?? 200}g · Tailored Cut`,
-                    price: regularBase?.price ?? 1199,
-                  },
-                ] as const
-              ).map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  onClick={() => setFit(option.id)}
-                  className={`p-4 rounded-2xl text-left border transition-all cursor-pointer ${
-                    fit === option.id
-                      ? 'border-[#141414] bg-[#141414] text-white shadow-md'
-                      : 'border-[#E4D9C8] bg-[#F3ECE1] text-[#141414] hover:border-[#A68555]'
-                  }`}
-                >
-                  <p className="text-xs font-bold uppercase tracking-[0.1em]">
-                    {option.title}
-                  </p>
-                  <p
-                    className={`text-[11px] mt-1 ${
-                      fit === option.id ? 'text-slate-300' : 'text-[#6B7280]'
+            {/* Admin-Enabled 3D Studio Products */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[260px] overflow-y-auto pr-1">
+              {customizableProducts.map((option) => {
+                const isSelected = activeBaseProduct?.id === option.id;
+                const startingPrice = getProductStartingPrice(option);
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    data-testid={`customizer-product-${option.slug}`}
+                    onClick={() => setSelectedProductId(option.id)}
+                    className={`p-3 rounded-2xl text-left border transition-all cursor-pointer flex items-center gap-3 ${
+                      isSelected
+                        ? 'border-[#141414] bg-[#141414] text-white shadow-md'
+                        : 'border-[#E4D9C8] bg-[#F3ECE1] text-[#141414] hover:border-[#A68555]'
                     }`}
                   >
-                    {option.meta}
-                  </p>
-                  <p
-                    className={`text-xs font-bold mt-2 ${
-                      fit === option.id ? 'text-[#D4B990]' : 'text-[#141414]'
-                    }`}
-                  >
-                    ₹{option.price.toLocaleString('en-IN')}
-                  </p>
-                </button>
-              ))}
+                    <img
+                      src={option.images[0]?.url || '/images/hanging-plain-duo.jpg'}
+                      alt={option.name}
+                      className="w-12 h-14 rounded-xl object-cover shrink-0 bg-white border border-white/20"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold leading-snug line-clamp-2">{option.name}</p>
+                      <p
+                        className={`text-[10px] mt-0.5 capitalize ${
+                          isSelected ? 'text-slate-300' : 'text-[#6B7280]'
+                        }`}
+                      >
+                        {option.fit} · {option.weight_grams}g
+                      </p>
+                      <p
+                        className={`text-xs font-bold mt-1 ${
+                          isSelected ? 'text-[#D4B990]' : 'text-[#8C6B3F]'
+                        }`}
+                      >
+                        From ₹{startingPrice.toLocaleString('en-IN')}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Color Selector */}
+            {/* Color Selector (Preserves Artwork) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="uppercase tracking-[0.16em] font-semibold text-[#5C564E]">
@@ -375,53 +451,70 @@ export function CustomizePage() {
               </div>
             </div>
 
-            {/* Size & Quantity Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
-                  Size
+            {/* Size Selector with Dynamic Admin-Configured Size-Wise Pricing */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
+                  Size & Price
                 </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {sizeOptions.map((sz) => (
+                <span className="font-bold text-[#8C6B3F]" data-testid="customizer-size-price">
+                  {selectedSize}: ₹{sizeUnitBasePrice.toLocaleString('en-IN')}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {sizeOptions.map((sz) => {
+                  const szPrice = activeBaseProduct
+                    ? getProductSizePrice(activeBaseProduct, sz)
+                    : 0;
+                  return (
                     <button
                       key={sz}
                       type="button"
                       onClick={() => setSelectedSize(sz)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
+                      data-testid={`customizer-size-${sz}`}
+                      className={`px-3.5 py-2 rounded-2xl text-xs font-bold border transition-colors cursor-pointer flex flex-col items-center min-w-[54px] ${
                         selectedSize === sz
-                          ? 'bg-[#9E7E52] text-white border-[#A68555]'
+                          ? 'bg-[#9E7E52] text-white border-[#A68555] shadow-xs'
                           : 'bg-white text-[#141414] border-[#E2D9C8] hover:border-[#141414]'
                       }`}
                     >
-                      {sz}
+                      <span>{sz}</span>
+                      <span
+                        className={`text-[10px] font-semibold ${
+                          selectedSize === sz ? 'text-[#FBF8F3]' : 'text-[#6B7280]'
+                        }`}
+                      >
+                        ₹{szPrice.toLocaleString('en-IN')}
+                      </span>
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
+            </div>
 
-              <div className="space-y-2">
-                <span className="block text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
-                  Quantity
-                </span>
-                <div className="inline-flex items-center rounded-full border border-[#E2D9C8] bg-white p-1">
-                  <button
-                    type="button"
-                    aria-label="Decrease quantity"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="px-4 text-sm font-bold">{quantity}</span>
-                  <button
-                    type="button"
-                    aria-label="Increase quantity"
-                    onClick={() => setQuantity((q) => q + 1)}
-                    className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+            {/* Quantity Row */}
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[#5C564E]">
+                Quantity
+              </span>
+              <div className="inline-flex items-center rounded-full border border-[#E2D9C8] bg-white p-1">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
+                >
+                  <Minus className="w-3.5 h-3.5" />
+                </button>
+                <span className="px-4 text-sm font-bold">{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  className="p-2 rounded-full hover:bg-[#F3ECE1] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </div>
             </div>
           </div>
@@ -444,14 +537,22 @@ export function CustomizePage() {
             onFocusSide={() => setCameraView('back')}
           />
 
-          {/* Final Actions: RESET DESIGN & ADD TO CART */}
-          <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-3 shadow-xs">
+          {/* Final Pricing Summary + Custom Design Pricing Notice + Buy Now / Add to Cart */}
+          <div className="rounded-[24px] border border-[#E4D9C8] bg-white p-6 space-y-4 shadow-xs">
+            <div className="flex items-center justify-between text-xs text-[#5C564E]">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Truck className="w-3.5 h-3.5 text-[#8C6B3F]" /> Estimated Delivery
+              </span>
+              <span className="font-bold text-[#141414]">{deliveryEstimate}</span>
+            </div>
+
             <div className="flex items-center justify-between text-sm">
               <span className="text-[#5C564E]">
-                Unit Price {hasCustomArtwork ? '(incl. Custom Print)' : ''}
+                Selected Size ({selectedSize}) {hasCustomArtwork ? '+ Custom Print' : ''}
               </span>
               <span className="font-bold">₹{unitPrice.toLocaleString('en-IN')}</span>
             </div>
+
             <div className="flex items-center justify-between text-base font-bold">
               <span>Total ({quantity} pcs)</span>
               <span className="font-display text-2xl text-[#141414]">
@@ -459,7 +560,28 @@ export function CustomizePage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
+            {/* Required Custom Design Pricing Notice */}
+            <div
+              className="rounded-2xl border border-[#DFC18D] bg-[#FAF4E8] p-4 space-y-1.5 text-xs"
+              data-testid="custom-design-pricing-notice"
+            >
+              <p className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.12em] text-[#7A5C34]">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                Custom Design Pricing Notice
+              </p>
+              <p className="text-[#4E463C] leading-relaxed">
+                The final price may vary depending on the size, coverage and complexity of your
+                uploaded design. If your design requires additional printing work, our team will
+                contact you through WhatsApp to confirm the final price before proceeding with
+                your order.
+              </p>
+              <p className="text-[11px] font-semibold text-[#141414] pt-0.5">
+                By placing your customization request, you agree that the final custom printing
+                price may require confirmation.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={handleResetDesign}
@@ -472,20 +594,31 @@ export function CustomizePage() {
               <button
                 type="button"
                 disabled={addingToCart}
-                onClick={handleAddToCart}
+                onClick={() => pushConfiguredItemToCart(false)}
                 data-testid="customizer-add-to-cart"
-                className="sm:col-span-2 inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] text-xs uppercase tracking-[0.18em] font-bold shadow-lg shadow-[#9E7E52]/25 hover:scale-[1.01] transition-all cursor-pointer disabled:opacity-60"
+                className="sm:col-span-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-full bg-[#141414] text-white text-xs uppercase tracking-[0.14em] font-bold hover:bg-[#342F2A] transition-colors cursor-pointer disabled:opacity-60"
               >
                 {addedToast ? (
                   <>
-                    <Check className="w-4 h-4" /> Added to Bag
+                    <Check className="w-4 h-4" /> Added
                   </>
                 ) : (
                   <>
                     <ShoppingBag className="w-4 h-4" />
-                    {addingToCart ? 'Rendering Previews...' : 'Add to Cart'}
+                    Add to Cart
                   </>
                 )}
+              </button>
+
+              <button
+                type="button"
+                disabled={addingToCart}
+                onClick={() => pushConfiguredItemToCart(true)}
+                data-testid="customizer-buy-now"
+                className="sm:col-span-1 inline-flex items-center justify-center gap-1.5 py-3.5 rounded-full bg-gradient-to-r from-[#C8AE86] to-[#B59464] text-[#141414] text-xs uppercase tracking-[0.14em] font-bold shadow-lg shadow-[#9E7E52]/25 hover:scale-[1.01] transition-all cursor-pointer disabled:opacity-60"
+              >
+                <Zap className="w-4 h-4" />
+                Buy Now
               </button>
             </div>
           </div>

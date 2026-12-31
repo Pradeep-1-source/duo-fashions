@@ -5,10 +5,12 @@ import { CartProvider } from './context/CartContext';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { CartDrawer } from './components/cart/CartDrawer';
+import { WhatsAppButton } from './components/layout/WhatsAppButton';
 import { HomePage } from './pages/HomePage';
 import { ShopPage } from './pages/ShopPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderConfirmationPage } from './pages/OrderConfirmationPage';
+import { PayOrderPage } from './pages/PayOrderPage';
 import { AdminLoginPage } from './pages/admin/AdminLoginPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
 import {
@@ -65,6 +67,7 @@ function AppShell() {
               path="/order-confirmation/:orderNumber"
               element={<OrderConfirmationPage />}
             />
+            <Route path="/pay-order/:orderNumber" element={<PayOrderPage />} />
             <Route path="/terms-and-conditions" element={<TermsPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -81,6 +84,7 @@ function AppShell() {
       </main>
 
       {!isAdminRoute && <Footer />}
+      {!isAdminRoute && <WhatsAppButton />}
     </div>
   );
 }

@@ -178,6 +178,8 @@ export async function createServerOrder(params: {
   idempotencyKey: string;
   customer: OrderCustomerInput;
   items: CartItem[];
+  deliveryEstimate?: string;
+  mode?: 'razorpay' | 'price_confirmation';
 }) {
   const preparedItems = await prepareOrderPayloadItems(params.items);
   const response = await fetch('/api/create-order', {
@@ -187,8 +189,15 @@ export async function createServerOrder(params: {
       idempotencyKey: params.idempotencyKey,
       customer: params.customer,
       items: preparedItems,
+      deliveryEstimate: params.deliveryEstimate,
+      mode: params.mode ?? 'razorpay',
     }),
   });
+
+  const ct = response.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('API_ROUTE_UNAVAILABLE');
+  }
 
   const data = await response.json();
   if (!response.ok) {
@@ -197,14 +206,43 @@ export async function createServerOrder(params: {
   return data as {
     orderId: string;
     orderNumber: string;
+    priceConfirmationRequired?: boolean;
+    razorpayOrderId?: string;
+    amountPaise: number;
+    currency: string;
+    keyId?: string;
+    subtotal: number;
+    totalWeightGrams: number;
+    shippingCharge: number;
+    grandTotal: number;
+  };
+}
+
+export async function createApprovedOrderPaymentSession(orderNumber: string) {
+  const response = await fetch('/api/pay-approved-order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderNumber }),
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || 'Unable to initiate payment for this order');
+  }
+  return data as {
+    orderId: string;
+    orderNumber: string;
     razorpayOrderId: string;
     amountPaise: number;
     currency: string;
     keyId: string;
+    grandTotal: number;
+    customerName: string;
+    mobileNumber: string;
+    email?: string | null;
   };
 }
 
-export async function verifyServerPayment(payload: {
+export async function verifyServerPayment(params: {
   orderId: string;
   razorpay_order_id: string;
   razorpay_payment_id: string;
@@ -213,19 +251,21 @@ export async function verifyServerPayment(payload: {
   const response = await fetch('/api/verify-payment', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(params),
   });
   const data = await response.json();
   if (!response.ok || !data.verified) {
-    throw new Error(data.error || 'Payment signature verification failed');
+    throw new Error(data.error || 'Razorpay payment signature verification failed');
   }
-  return data as { verified: true; orderId: string; orderNumber: string };
+  return data as { verified: boolean; orderId: string; orderNumber: string; paymentStatus: string };
 }
 
-/**
- * Builds a structured OrderRecord from checkout inputs when running without live
- * serverless/Supabase credentials (e.g. local staging verification).
- */
+export function generateClientOrderNumber(): string {
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `DF-${datePart}-${rand}`;
+}
+
 export function buildSandboxVerifiedOrder(params: {
   idempotencyKey: string;
   customer: OrderCustomerInput;
@@ -234,12 +274,12 @@ export function buildSandboxVerifiedOrder(params: {
   totalWeightGrams: number;
   shippingCharge: number;
   grandTotal: number;
+  deliveryEstimate?: string;
+  priceConfirmationRequired?: boolean;
 }): OrderRecord {
   const orderId = `ord-${Date.now()}`;
-  const orderNumber = `DF-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`;
+  const orderNumber = generateClientOrderNumber();
+  const awaitingConfirm = Boolean(params.priceConfirmationRequired);
 
   return {
     id: orderId,
@@ -248,60 +288,66 @@ export function buildSandboxVerifiedOrder(params: {
     customer_name: params.customer.customerName,
     mobile_number: params.customer.mobileNumber,
     email: params.customer.email || null,
+    door_number: params.customer.doorNumber,
+    street: params.customer.street,
+    area: params.customer.area,
     full_address: params.customer.fullAddress,
     city: params.customer.city,
     state: params.customer.state,
     pincode: params.customer.pincode,
+    delivery_estimate: params.deliveryEstimate || '5–8 Business Days',
+    price_confirmation_required: awaitingConfirm,
+    approved_final_price: null,
     subtotal: params.subtotal,
     total_weight_grams: params.totalWeightGrams,
     shipping_charge: params.shippingCharge,
     grand_total: params.grandTotal,
-    order_status: 'confirmed',
-    payment_status: 'paid',
-    razorpay_order_id: `order_test_${Date.now()}`,
-    razorpay_payment_id: `pay_test_${Date.now()}`,
+    order_status: awaitingConfirm ? 'price_confirmation_required' : 'confirmed',
+    payment_status: awaitingConfirm ? 'awaiting_confirmation' : 'paid',
+    razorpay_order_id: awaitingConfirm ? null : `order_rzp_sandbox_${Date.now()}`,
+    razorpay_payment_id: awaitingConfirm ? null : `pay_rzp_sandbox_${Date.now()}`,
     created_at: new Date().toISOString(),
-    items: params.items.map((item, idx) => ({
+    items: params.items.map((i, idx) => ({
       id: `oi-${Date.now()}-${idx}`,
       order_id: orderId,
-      product_id: item.productId,
-      product_name: item.productName,
-      color_name: item.color.name,
-      color_hex: item.color.hex,
-      size: item.size,
-      quantity: item.quantity,
-      unit_price: item.unitPrice,
-      line_total: item.unitPrice * item.quantity,
-      unit_weight_grams: item.weightGrams,
-      line_weight_grams: item.weightGrams * item.quantity,
-      is_customized: item.isCustomized,
-      product_image: item.customization?.frontPreviewDataUrl || item.productImage,
-      custom_design: item.isCustomized && item.customization
+      product_id: i.productId,
+      product_name: i.productName,
+      color_name: i.color.name,
+      color_hex: i.color.hex,
+      size: i.size,
+      quantity: i.quantity,
+      unit_price: i.unitPrice,
+      line_total: i.unitPrice * i.quantity,
+      unit_weight_grams: i.weightGrams,
+      line_weight_grams: i.weightGrams * i.quantity,
+      is_customized: i.isCustomized,
+      product_image: i.customization?.frontPreviewDataUrl || i.productImage,
+      custom_design: i.customization
         ? {
             id: `cd-${Date.now()}-${idx}`,
             order_item_id: `oi-${Date.now()}-${idx}`,
             side:
-              item.customization.front && item.customization.back
+              i.customization.front && i.customization.back
                 ? 'both'
-                : item.customization.back
-                ? 'back'
-                : 'front',
-            original_front_url: item.customization.front?.originalDataUrl ?? null,
-            original_back_url: item.customization.back?.originalDataUrl ?? null,
-            processed_front_url: item.customization.front?.processedDataUrl ?? null,
-            processed_back_url: item.customization.back?.processedDataUrl ?? null,
-            final_front_preview_url: item.customization.frontPreviewDataUrl ?? null,
-            final_back_preview_url: item.customization.backPreviewDataUrl ?? null,
-            selected_color_name: item.color.name,
-            selected_color_hex: item.color.hex,
-            selected_size: item.size,
-            front_transform: item.customization.front?.placement ?? null,
-            back_transform: item.customization.back?.placement ?? null,
+                : i.customization.back
+                  ? 'back'
+                  : 'front',
+            original_front_url: i.customization.front?.originalDataUrl ?? null,
+            original_back_url: i.customization.back?.originalDataUrl ?? null,
+            processed_front_url: i.customization.front?.processedDataUrl ?? null,
+            processed_back_url: i.customization.back?.processedDataUrl ?? null,
+            final_front_preview_url: i.customization.frontPreviewDataUrl ?? null,
+            final_back_preview_url: i.customization.backPreviewDataUrl ?? null,
+            selected_color_name: i.color.name,
+            selected_color_hex: i.color.hex,
+            selected_size: i.size,
+            front_transform: i.customization.front?.placement ?? null,
+            back_transform: i.customization.back?.placement ?? null,
             bg_removed_front: Boolean(
-              item.customization.front?.useBgRemoved && item.customization.front?.processedDataUrl
+              i.customization.front?.useBgRemoved && i.customization.front?.processedDataUrl
             ),
             bg_removed_back: Boolean(
-              item.customization.back?.useBgRemoved && item.customization.back?.processedDataUrl
+              i.customization.back?.useBgRemoved && i.customization.back?.processedDataUrl
             ),
           }
         : null,

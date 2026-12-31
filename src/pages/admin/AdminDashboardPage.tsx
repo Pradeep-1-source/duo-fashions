@@ -20,10 +20,17 @@ import {
   ImagePlus,
   X,
   FileSpreadsheet,
+  MessageCircle,
+  Clock,
+  Copy,
 } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
-import { calculateShippingByWeight } from '../../lib/shipping';
+import {
+  buildWhatsAppUrl,
+  calculateShippingByWeight,
+  INDIAN_STATES,
+} from '../../lib/shipping';
 import { STANDARD_COLORS } from '../../data/seedCatalog';
 import {
   Category,
@@ -33,6 +40,7 @@ import {
   OrderStatus,
   Product,
   ProductImage,
+  ShippingRegionType,
   ShippingRule,
 } from '../../types';
 import { ADMIN_SESSION_KEY } from './AdminLoginPage';
@@ -66,6 +74,7 @@ export function AdminDashboardPage() {
     saveShippingRule,
     deleteShippingRule,
     updateOrderStatus,
+    updateOrderPriceApproval,
     updateSiteSettings,
   } = useStore();
 
@@ -90,6 +99,11 @@ export function AdminDashboardPage() {
   // Shipping Form State
   const [editingRule, setEditingRule] = useState<Partial<ShippingRule> | null>(null);
   const [testWeightGrams, setTestWeightGrams] = useState<number>(750);
+  const [testState, setTestState] = useState<string>('Tamil Nadu');
+  const [testCity, setTestCity] = useState<string>('Chennai');
+  const [orderPriceDrafts, setOrderPriceDrafts] = useState<
+    Record<string, { finalPrice: string; notes: string }>
+  >({});
 
   useEffect(() => {
     async function checkAuth() {
@@ -157,6 +171,7 @@ export function AdminDashboardPage() {
 
   const customOrderItems = useMemo(() => {
     const rows: Array<{
+      order: OrderRecord;
       orderNumber: string;
       customerName: string;
       createdAt: string;
@@ -166,6 +181,7 @@ export function AdminDashboardPage() {
       for (const item of o.items) {
         if (item.is_customized) {
           rows.push({
+            order: o,
             orderNumber: o.order_number,
             customerName: o.customer_name,
             createdAt: o.created_at,
@@ -185,9 +201,11 @@ export function AdminDashboardPage() {
       name: '',
       category_id: categories[0]?.id || '',
       description: '',
+      base_price: 1499,
       price: 1499,
       compare_at_price: undefined,
       weight_grams: 250,
+      delivery_estimate: '',
       fit: 'oversized',
       print_style: 'Graphic Streetwear',
       is_customizable: true,
@@ -202,6 +220,7 @@ export function AdminDashboardPage() {
       ],
       available_sizes: ['S', 'M', 'L', 'XL'],
       size_stock: { S: 25, M: 25, L: 25, XL: 25 },
+      size_prices: {},
       images: [],
     });
   };
@@ -214,7 +233,9 @@ export function AdminDashboardPage() {
     }
     setEditingProduct({
       ...p,
+      base_price: p.base_price ?? p.price,
       size_stock: sizeStock,
+      size_prices: { ...(p.size_prices ?? {}) },
     });
   };
 
@@ -251,6 +272,20 @@ export function AdminDashboardPage() {
       ...editingProduct,
       size_stock: nextStock,
       stock_quantity: totalStock,
+    });
+  };
+
+  const updateSizePrice = (sz: string, val: string) => {
+    if (!editingProduct) return;
+    const nextPrices = { ...(editingProduct.size_prices ?? {}) };
+    if (val === '') {
+      delete nextPrices[sz];
+    } else {
+      nextPrices[sz] = Math.max(0, Number(val));
+    }
+    setEditingProduct({
+      ...editingProduct,
+      size_prices: nextPrices,
     });
   };
 
@@ -389,11 +424,14 @@ export function AdminDashboardPage() {
       name: editingProduct.name,
       slug,
       description: editingProduct.description || '',
+      base_price: Number(editingProduct.base_price ?? editingProduct.price ?? 1299),
       price: Number(editingProduct.price ?? 1299),
+      size_prices: editingProduct.size_prices ?? {},
       compare_at_price: editingProduct.compare_at_price
         ? Number(editingProduct.compare_at_price)
         : undefined,
       weight_grams: Number(editingProduct.weight_grams ?? 250),
+      delivery_estimate: editingProduct.delivery_estimate?.trim() || undefined,
       fit: (editingProduct.fit as GarmentFit) || 'oversized',
       print_style: editingProduct.print_style || cat?.name,
       card_bg: editingProduct.card_bg || '#F3ECE1',
@@ -493,9 +531,18 @@ export function AdminDashboardPage() {
   const handleSaveShippingRule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRule?.name) return;
+    const regionType: ShippingRegionType = editingRule.region_type ?? 'state';
     const rule: ShippingRule = {
       id: editingRule.id || `ship-${Date.now()}`,
       name: editingRule.name,
+      region_type: regionType,
+      state_name:
+        regionType === 'weight_only'
+          ? null
+          : regionType === 'zone_north'
+            ? editingRule.state_name || 'North India'
+            : editingRule.state_name || null,
+      city_name: regionType === 'city_state' ? editingRule.city_name || null : null,
       min_weight_grams: Number(editingRule.min_weight_grams ?? 0),
       max_weight_grams:
         editingRule.max_weight_grams === null ||
@@ -669,8 +716,12 @@ export function AdminDashboardPage() {
   };
 
   const testShippingPreview = useMemo(
-    () => calculateShippingByWeight(testWeightGrams, shippingRules),
-    [testWeightGrams, shippingRules]
+    () =>
+      calculateShippingByWeight(testWeightGrams, shippingRules, {
+        state: testState,
+        city: testCity,
+      }),
+    [testWeightGrams, shippingRules, testState, testCity]
   );
 
   if (!authorized) return null;
@@ -704,8 +755,8 @@ export function AdminDashboardPage() {
                 { id: 'categories', label: 'Categories', icon: FolderTree },
                 { id: 'orders', label: 'Orders & Addresses', icon: ShoppingCart },
                 { id: 'designs', label: 'Custom Designs', icon: Palette },
-                { id: 'customizer', label: '3D Studio Colors', icon: Sliders },
-                { id: 'shipping', label: 'Shipping Slabs', icon: Truck },
+                { id: 'customizer', label: '3D Studio, Delivery & WA', icon: Sliders },
+                { id: 'shipping', label: 'Regional Shipping', icon: Truck },
               ] as const
             ).map((tab) => (
               <button
@@ -885,7 +936,25 @@ export function AdminDashboardPage() {
 
                   <label className="space-y-1.5">
                     <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
-                      Selling Price (₹) *
+                      Base Price (₹)
+                    </span>
+                    <input
+                      type="number"
+                      min={1}
+                      value={editingProduct.base_price ?? editingProduct.price ?? 1499}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          base_price: Number(e.target.value),
+                        })
+                      }
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                      Regular Selling Price (₹) *
                     </span>
                     <input
                       required
@@ -934,6 +1003,24 @@ export function AdminDashboardPage() {
                           weight_grams: Number(e.target.value),
                         })
                       }
+                      className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5 sm:col-span-2">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                      Delivery Estimate (Optional override — blank uses default &quot;{siteSettings.default_delivery_estimate || '5–8 Business Days'}&quot;)
+                    </span>
+                    <input
+                      type="text"
+                      value={editingProduct.delivery_estimate || ''}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          delivery_estimate: e.target.value,
+                        })
+                      }
+                      placeholder={siteSettings.default_delivery_estimate || '5–8 Business Days'}
                       className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[#A68555]"
                     />
                   </label>
@@ -1001,12 +1088,18 @@ export function AdminDashboardPage() {
                   </div>
                 </div>
 
-                {/* Size & Per-Size Stock Count */}
+                {/* Size, Per-Size Stock Count & Size-Wise Pricing */}
                 <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414]">
-                      Sizes & Per-Size Stock Count
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
+                        Sizes, Stock Count & Size-Wise Pricing (₹)
+                      </span>
+                      <span className="text-[11px] text-[#6B7280]">
+                        Leave Size Price blank to use Regular Selling Price (₹
+                        {editingProduct.price ?? 1499}).
+                      </span>
+                    </div>
                     <span className="text-xs font-semibold text-[#059669]">
                       Total Stock: {editingProduct.stock_quantity ?? 0} units
                     </span>
@@ -1016,6 +1109,7 @@ export function AdminDashboardPage() {
                     {ALL_SIZES.map((sz) => {
                       const enabled = (editingProduct.available_sizes ?? []).includes(sz);
                       const qty = editingProduct.size_stock?.[sz] ?? 0;
+                      const szPrice = editingProduct.size_prices?.[sz];
                       return (
                         <div
                           key={sz}
@@ -1034,14 +1128,36 @@ export function AdminDashboardPage() {
                             />
                           </label>
                           {enabled && (
-                            <input
-                              type="number"
-                              min={0}
-                              value={qty}
-                              onChange={(e) => updateSizeStock(sz, Number(e.target.value))}
-                              className="w-full rounded-lg border border-[#DFD6C7] px-2 py-1 text-xs font-semibold"
-                              aria-label={`Stock for size ${sz}`}
-                            />
+                            <>
+                              <label className="block space-y-0.5">
+                                <span className="text-[9px] uppercase tracking-[0.08em] text-[#6B7280] block">
+                                  Stock
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={qty}
+                                  onChange={(e) => updateSizeStock(sz, Number(e.target.value))}
+                                  className="w-full rounded-lg border border-[#DFD6C7] px-2 py-1 text-xs font-semibold"
+                                  aria-label={`Stock for size ${sz}`}
+                                />
+                              </label>
+                              <label className="block space-y-0.5">
+                                <span className="text-[9px] uppercase tracking-[0.08em] text-[#8C6B3F] font-semibold block">
+                                  Price (₹)
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={szPrice ?? ''}
+                                  placeholder={String(editingProduct.price ?? 1499)}
+                                  onChange={(e) => updateSizePrice(sz, e.target.value)}
+                                  className="w-full rounded-lg border border-[#DFD6C7] px-2 py-1 text-xs font-bold text-[#141414]"
+                                  aria-label={`Price for size ${sz}`}
+                                  data-testid={`size-price-input-${sz}`}
+                                />
+                              </label>
+                            </>
                           )}
                         </div>
                       );
@@ -1567,6 +1683,8 @@ export function AdminDashboardPage() {
                           className="rounded-full border border-[#141414] px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.12em] bg-white"
                         >
                           <option value="pending">Pending</option>
+                          <option value="price_confirmation_required">Price Confirmation Required</option>
+                          <option value="price_approved">Price Approved (Awaiting Pay)</option>
                           <option value="confirmed">Confirmed</option>
                           <option value="printing">Printing</option>
                           <option value="shipped">Shipped</option>
@@ -1591,6 +1709,9 @@ export function AdminDashboardPage() {
                         </p>
                         <p className="text-[#141414] font-medium leading-relaxed">
                           {ord.full_address}, {ord.city}, {ord.state} — {ord.pincode}
+                        </p>
+                        <p className="text-[11px] text-[#5C564E] pt-0.5">
+                          Est. Delivery: <strong>{ord.delivery_estimate || siteSettings.default_delivery_estimate || '5–8 Business Days'}</strong>
                         </p>
                       </div>
                     </div>
@@ -1620,8 +1741,18 @@ export function AdminDashboardPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-6">
-                {customOrderItems.map(({ orderNumber, customerName, item }) => {
+                {customOrderItems.map(({ order, orderNumber, customerName, item }) => {
                   const cd = item.custom_design;
+                  const draft = orderPriceDrafts[order.id] ?? {
+                    finalPrice: String(order.approved_final_price ?? order.grand_total),
+                    notes: order.admin_price_notes ?? '',
+                  };
+                  const paymentLink = `${window.location.origin}/pay-order/${orderNumber}`;
+                  const customerWaHref = buildWhatsAppUrl(
+                    order.mobile_number,
+                    `Hello ${customerName}, regarding your DUO FASHIONS Custom Order ${orderNumber}: final confirmed total is ₹${draft.finalPrice}. Complete online payment here: ${paymentLink}`
+                  );
+
                   return (
                     <div
                       key={item.id}
@@ -1631,20 +1762,122 @@ export function AdminDashboardPage() {
                       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E4D9C8] pb-3">
                         <div>
                           <p className="font-mono text-sm font-bold">
-                            {orderNumber} — {customerName}
+                            {orderNumber} — {customerName} ({order.mobile_number})
                           </p>
                           <p className="text-xs text-[#6B7280] mt-0.5">
                             {item.product_name} · Colour: {item.color_name} · Size: {item.size} ·
-                            Qty: {item.quantity}
+                            Qty: {item.quantity} · Current Total: ₹
+                            {order.grand_total.toLocaleString('en-IN')}
                           </p>
                         </div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#141414] text-white px-3.5 py-1">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className="w-2.5 h-2.5 rounded-full border border-white/40"
-                            style={{ backgroundColor: item.color_hex }}
+                            className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] ${
+                              order.order_status === 'price_confirmation_required'
+                                ? 'bg-amber-100 text-amber-800'
+                                : order.order_status === 'price_approved'
+                                  ? 'bg-[#E3F5EC] text-[#059669]'
+                                  : 'bg-[#F3ECE1] text-[#5C564E]'
+                            }`}
+                          >
+                            {order.order_status.replace(/_/g, ' ')}
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 rounded-full text-[11px] font-bold uppercase tracking-[0.12em] bg-[#141414] text-white px-3.5 py-1">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-white/40"
+                              style={{ backgroundColor: item.color_hex }}
+                            />
+                            {item.color_name}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Price Confirmation & WhatsApp Approval Bar */}
+                      <div className="rounded-2xl border border-[#E4D9C8] bg-[#FAF6EE] p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 items-end text-xs">
+                        <label className="lg:col-span-3 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5C564E] block">
+                            Final Confirmed Total (₹)
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={draft.finalPrice}
+                            onChange={(e) =>
+                              setOrderPriceDrafts((prev) => ({
+                                ...prev,
+                                [order.id]: { ...draft, finalPrice: e.target.value },
+                              }))
+                            }
+                            className="w-full rounded-xl border border-[#DFD6C7] bg-white px-3 py-2 text-sm font-bold"
                           />
-                          {item.color_name}
-                        </span>
+                        </label>
+
+                        <label className="lg:col-span-4 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#5C564E] block">
+                            Print Complexity Note
+                          </span>
+                          <input
+                            type="text"
+                            value={draft.notes}
+                            onChange={(e) =>
+                              setOrderPriceDrafts((prev) => ({
+                                ...prev,
+                                [order.id]: { ...draft, notes: e.target.value },
+                              }))
+                            }
+                            placeholder="e.g. Oversized metallic back print approved"
+                            className="w-full rounded-xl border border-[#DFD6C7] bg-white px-3 py-2 text-xs"
+                          />
+                        </label>
+
+                        <div className="lg:col-span-5 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateOrderPriceApproval(order.id, {
+                                priceConfirmationRequired: true,
+                                adminPriceNotes: draft.notes,
+                                orderStatus: 'price_confirmation_required',
+                              })
+                            }
+                            className="px-3.5 py-2 rounded-full border border-amber-400 bg-amber-50 text-amber-900 font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Clock className="w-3 h-3" /> Require Confirmation
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateOrderPriceApproval(order.id, {
+                                priceConfirmationRequired: false,
+                                approvedFinalPrice: Number(draft.finalPrice || order.grand_total),
+                                adminPriceNotes: draft.notes,
+                                orderStatus: 'price_approved',
+                              })
+                            }
+                            className="px-3.5 py-2 rounded-full bg-[#141414] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center gap-1 cursor-pointer hover:bg-[#9E7E52]"
+                          >
+                            <Check className="w-3 h-3" /> Approve Final Price
+                          </button>
+
+                          <a
+                            href={customerWaHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3.5 py-2 rounded-full bg-[#25D366] text-white font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3 h-3" /> WhatsApp Customer
+                          </a>
+
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard?.writeText(paymentLink)}
+                            title="Copy online Razorpay link for approved custom order"
+                            className="px-3 py-2 rounded-full bg-white border border-[#DFD6C7] text-[#141414] font-bold text-[10px] uppercase tracking-[0.12em] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" /> Pay Link
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 text-xs">
@@ -1838,25 +2071,107 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 6. 3D CUSTOMIZER STUDIO COLOURS & SETTINGS */}
+        {/* 6. 3D STUDIO PRODUCTS, DELIVERY & WHATSAPP SETTINGS */}
         {activeTab === 'customizer' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                  3D Customizer Studio Colour Control
+                  3D Studio, Delivery & WhatsApp Settings
                 </h1>
                 <p className="text-xs text-[#5C564E] mt-1">
-                  Control the exact T-shirt colours available to customers when they visit the
-                  <code className="font-mono mx-1">/customize</code> 3D Studio, plus printing fee &
-                  banner text.
+                  Control which T-shirts appear in <code className="font-mono">/customize</code>,
+                  manage size-wise pricing, configure delivery estimation, and set your live WhatsApp
+                  contact button.
                 </p>
               </div>
               {settingsSavedToast && (
                 <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E3F5EC] text-[#059669] text-xs font-bold">
-                  <Check className="w-4 h-4" /> Synced to 3D Studio
+                  <Check className="w-4 h-4" /> Saved & Synced
                 </span>
               )}
+            </div>
+
+            {/* 3D Studio Product Management (Customization Enabled + Size-Wise Pricing Quick-Access) */}
+            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
+                    3D Studio Products ({adminProducts.filter((p) => p.is_customizable).length} Enabled)
+                  </h2>
+                  <p className="text-xs text-[#6B7280] mt-0.5">
+                    Only products enabled below appear inside the customer <code className="font-mono">/customize</code> 3D Studio.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('products');
+                    openNewProductForm();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#9E7E52] text-white text-xs font-bold uppercase tracking-[0.12em] cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add 3D Product
+                </button>
+              </div>
+
+              <div className="divide-y divide-[#E4D9C8] border border-[#E4D9C8] rounded-2xl overflow-hidden">
+                {adminProducts.map((p) => (
+                  <div
+                    key={p.id}
+                    className="p-3.5 flex flex-wrap items-center justify-between gap-3 bg-[#FBF8F3]/60 hover:bg-white text-xs"
+                  >
+                    <div className="flex items-center gap-3 min-w-[220px]">
+                      <img
+                        src={p.images[0]?.url || '/images/hanging-plain-duo.jpg'}
+                        alt={p.name}
+                        className="w-10 h-12 rounded-lg object-cover border border-[#E4D9C8]"
+                      />
+                      <div>
+                        <p className="font-bold text-[#141414]">{p.name}</p>
+                        <p className="text-[11px] text-[#6B7280]">
+                          Base: ₹{(p.base_price ?? p.price).toLocaleString('en-IN')} · Sell: ₹
+                          {p.price.toLocaleString('en-IN')} · {p.weight_grams}g
+                        </p>
+                        {p.size_prices && Object.keys(p.size_prices).length > 0 && (
+                          <p className="text-[10px] font-semibold text-[#8C6B3F] mt-0.5">
+                            Size Prices:{' '}
+                            {Object.entries(p.size_prices)
+                              .map(([sz, pr]) => `${sz}=₹${pr}`)
+                              .join(' · ')}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        data-testid={`studio-toggle-${p.slug}`}
+                        onClick={() => saveProduct({ ...p, is_customizable: !p.is_customizable })}
+                        className={`px-3.5 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-[0.12em] cursor-pointer ${
+                          p.is_customizable
+                            ? 'bg-[#E3F5EC] text-[#059669]'
+                            : 'bg-[#F3ECE1] text-[#6B7280]'
+                        }`}
+                      >
+                        {p.is_customizable ? 'In 3D Studio' : 'Disabled in 3D'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('products');
+                          openEditProductForm(p);
+                        }}
+                        className="px-3.5 py-1.5 rounded-full border border-[#DFD6C7] bg-white font-bold text-[10px] uppercase tracking-[0.12em] hover:border-[#141414] cursor-pointer"
+                      >
+                        Edit Size Prices & Stock
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {/* Active Colours Allowed on /customize */}
@@ -1950,12 +2265,33 @@ export function AdminDashboardPage() {
               </form>
             </div>
 
-            {/* Store Settings & Surcharge */}
-            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs text-xs">
+            {/* Delivery Estimation, Custom Surcharge & WhatsApp Business Settings */}
+            <div className="rounded-[24px] bg-white border border-[#E4D9C8] p-6 space-y-5 shadow-xs text-xs">
               <h2 className="font-display text-base font-bold uppercase tracking-[0.12em]">
-                Custom Print Pricing & Banner
+                Delivery Estimate, Print Pricing & WhatsApp Settings
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label className="space-y-1.5">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                    Default Delivery Estimate (PDP & Checkout)
+                  </span>
+                  <input
+                    type="text"
+                    data-testid="admin-delivery-estimate-input"
+                    value={siteSettings.default_delivery_estimate ?? '5–8 Business Days'}
+                    onChange={(e) => {
+                      updateSiteSettings({
+                        ...siteSettings,
+                        default_delivery_estimate: e.target.value,
+                      });
+                      setSettingsSavedToast(true);
+                      setTimeout(() => setSettingsSavedToast(false), 1800);
+                    }}
+                    placeholder="5–8 Business Days"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm font-bold"
+                  />
+                </label>
+
                 <label className="space-y-1.5">
                   <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Custom Printing Surcharge (₹)
@@ -1976,6 +2312,47 @@ export function AdminDashboardPage() {
 
                 <label className="space-y-1.5">
                   <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                    Business WhatsApp Number (Floating Button)
+                  </span>
+                  <input
+                    type="tel"
+                    data-testid="admin-whatsapp-number-input"
+                    value={siteSettings.whatsapp_number ?? '8220620121'}
+                    onChange={(e) => {
+                      updateSiteSettings({
+                        ...siteSettings,
+                        whatsapp_number: e.target.value,
+                      });
+                      setSettingsSavedToast(true);
+                      setTimeout(() => setSettingsSavedToast(false), 1800);
+                    }}
+                    placeholder="8220620121"
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm font-bold"
+                  />
+                </label>
+
+                <label className="space-y-1.5">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                    Default WhatsApp Pre-Filled Message
+                  </span>
+                  <input
+                    type="text"
+                    value={
+                      siteSettings.whatsapp_message ??
+                      'Hello DUO FASHIONS, I need help with your T-shirt products and customization.'
+                    }
+                    onChange={(e) =>
+                      updateSiteSettings({
+                        ...siteSettings,
+                        whatsapp_message: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3.5 py-2.5 text-sm"
+                  />
+                </label>
+
+                <label className="space-y-1.5 sm:col-span-2">
+                  <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
                     Top Announcement Banner
                   </span>
                   <input
@@ -1995,17 +2372,17 @@ export function AdminDashboardPage() {
           </div>
         )}
 
-        {/* 7. SHIPPING MANAGEMENT (Weight Slabs) */}
+        {/* 7. REGIONAL & WEIGHT-BASED SHIPPING MANAGEMENT */}
         {activeTab === 'shipping' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                  Weight-Based Shipping Management
+                  Regional & Weight-Based Shipping Management
                 </h1>
                 <p className="text-xs text-[#5C564E] mt-1">
-                  Configure weight slabs in grams. Cart & server-side checkout automatically update
-                  from these rules.
+                  Configure State, City+State (Bangalore / Hyderabad), North India zone, and gram
+                  weight slabs. Unconfigured weight ranges never fall back to incorrect flat rates.
                 </p>
               </div>
               <button
@@ -2013,9 +2390,12 @@ export function AdminDashboardPage() {
                 onClick={() =>
                   setEditingRule({
                     name: '',
+                    region_type: 'state',
+                    state_name: 'Tamil Nadu',
+                    city_name: null,
                     min_weight_grams: 0,
-                    max_weight_grams: 500,
-                    base_charge: 79,
+                    max_weight_grams: 1000,
+                    base_charge: 60,
                     extra_weight_step_grams: null,
                     extra_charge_per_step: null,
                     is_active: true,
@@ -2024,30 +2404,54 @@ export function AdminDashboardPage() {
                 }
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#9E7E52] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#856840] cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Shipping Slab
+                <Plus className="w-3.5 h-3.5" /> Add Shipping Rule
               </button>
             </div>
 
             <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
                 <Scale className="w-4 h-4 text-[#8C6B3F]" />
                 <span className="uppercase tracking-[0.14em] font-semibold text-[#5C564E]">
-                  Live Weight Rule Tester:
+                  Live Regional Tester:
                 </span>
+                <select
+                  value={testState}
+                  onChange={(e) => setTestState(e.target.value)}
+                  className="rounded-xl border border-[#DFD6C7] px-3 py-1.5 text-xs font-semibold bg-[#FBF8F3]"
+                >
+                  {INDIAN_STATES.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={testCity}
+                  onChange={(e) => setTestCity(e.target.value)}
+                  placeholder="City (e.g. Bangalore)"
+                  className="rounded-xl border border-[#DFD6C7] px-3 py-1.5 w-36 text-xs font-semibold"
+                />
                 <input
                   type="number"
                   min={0}
                   step={50}
                   value={testWeightGrams}
                   onChange={(e) => setTestWeightGrams(Number(e.target.value))}
-                  className="rounded-xl border border-[#DFD6C7] px-3 py-1.5 w-28 text-sm font-bold"
+                  className="rounded-xl border border-[#DFD6C7] px-3 py-1.5 w-24 text-sm font-bold"
                 />
                 <span>grams</span>
               </div>
               <div className="text-xs text-right">
                 <p className="text-[#6B7280]">{testShippingPreview.breakdownText}</p>
-                <p className="font-display text-lg font-bold text-[#141414]">
-                  Shipping Charge: ₹{testShippingPreview.shippingCharge}
+                <p
+                  className={`font-display text-lg font-bold ${
+                    testShippingPreview.shippingAvailable ? 'text-[#141414]' : 'text-red-700'
+                  }`}
+                >
+                  {testShippingPreview.shippingAvailable
+                    ? `Shipping Charge: ₹${testShippingPreview.shippingCharge}`
+                    : 'Rate Unavailable (Add Slab Above)'}
                 </p>
               </div>
             </div>
@@ -2058,7 +2462,7 @@ export function AdminDashboardPage() {
                 className="rounded-[22px] bg-white border border-[#A68555] p-6 space-y-4 text-xs shadow-sm"
               >
                 <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em]">
-                  {editingRule.id ? 'Edit Shipping Slab' : 'New Shipping Slab'}
+                  {editingRule.id ? 'Edit Shipping Rule' : 'New Shipping Rule'}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <label className="space-y-1">
@@ -2069,10 +2473,65 @@ export function AdminDashboardPage() {
                       required
                       value={editingRule.name || ''}
                       onChange={(e) => setEditingRule({ ...editingRule, name: e.target.value })}
-                      placeholder="e.g. Standard Parcel (501–1000g)"
+                      placeholder="e.g. Kerala (Above 1 KG)"
                       className="w-full rounded-xl border border-[#DFD6C7] px-3 py-2 text-sm"
                     />
                   </label>
+
+                  <label className="space-y-1">
+                    <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                      Region Match Type *
+                    </span>
+                    <select
+                      value={editingRule.region_type || 'state'}
+                      onChange={(e) =>
+                        setEditingRule({
+                          ...editingRule,
+                          region_type: e.target.value as ShippingRegionType,
+                        })
+                      }
+                      className="w-full rounded-xl border border-[#DFD6C7] px-3 py-2 text-sm bg-white"
+                    >
+                      <option value="state">State-Wide (e.g. Tamil Nadu / Kerala)</option>
+                      <option value="city_state">City + State (e.g. Bangalore / Hyderabad)</option>
+                      <option value="zone_north">North India Zone</option>
+                      <option value="weight_only">Universal Fallback (All States)</option>
+                    </select>
+                  </label>
+
+                  {(editingRule.region_type ?? 'state') !== 'weight_only' && (
+                    <label className="space-y-1">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        State / Zone *
+                      </span>
+                      <input
+                        required
+                        value={editingRule.state_name || ''}
+                        onChange={(e) =>
+                          setEditingRule({ ...editingRule, state_name: e.target.value })
+                        }
+                        placeholder="Tamil Nadu / Karnataka / North India"
+                        className="w-full rounded-xl border border-[#DFD6C7] px-3 py-2 text-sm"
+                      />
+                    </label>
+                  )}
+
+                  {editingRule.region_type === 'city_state' && (
+                    <label className="space-y-1">
+                      <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
+                        City Name *
+                      </span>
+                      <input
+                        required
+                        value={editingRule.city_name || ''}
+                        onChange={(e) =>
+                          setEditingRule({ ...editingRule, city_name: e.target.value })
+                        }
+                        placeholder="Bangalore or Hyderabad"
+                        className="w-full rounded-xl border border-[#DFD6C7] px-3 py-2 text-sm"
+                      />
+                    </label>
+                  )}
 
                   <label className="space-y-1">
                     <span className="uppercase tracking-[0.12em] font-semibold text-[#5C564E] block">
@@ -2108,7 +2567,7 @@ export function AdminDashboardPage() {
                             e.target.value === '' ? null : Number(e.target.value),
                         })
                       }
-                      placeholder="Leave blank for open-ended"
+                      placeholder="1000 or leave blank"
                       className="w-full rounded-xl border border-[#DFD6C7] px-3 py-2 text-sm"
                     />
                   </label>
@@ -2204,8 +2663,9 @@ export function AdminDashboardPage() {
                 <thead className="bg-[#F3ECE1] border-b border-[#E4D9C8] uppercase tracking-[0.14em] text-[#5C564E]">
                   <tr>
                     <th className="p-4">Slab Name</th>
+                    <th className="p-4">Region / Location</th>
                     <th className="p-4">Weight Range</th>
-                    <th className="p-4">Base Charge</th>
+                    <th className="p-4">Delivery Charge</th>
                     <th className="p-4">Extra Weight Fee</th>
                     <th className="p-4">Status</th>
                     <th className="p-4 text-right">Actions</th>
@@ -2215,6 +2675,13 @@ export function AdminDashboardPage() {
                   {shippingRules.map((rule) => (
                     <tr key={rule.id}>
                       <td className="p-4 font-medium">{rule.name}</td>
+                      <td className="p-4 text-[#5C564E]">
+                        {rule.region_type === 'city_state'
+                          ? `${rule.city_name}, ${rule.state_name}`
+                          : rule.region_type === 'zone_north'
+                            ? 'North India Zone'
+                            : rule.state_name || 'All Locations'}
+                      </td>
                       <td className="p-4">
                         {rule.min_weight_grams}g –{' '}
                         {rule.max_weight_grams !== null ? `${rule.max_weight_grams}g` : 'Above'}
