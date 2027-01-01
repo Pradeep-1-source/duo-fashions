@@ -84,7 +84,11 @@ async function fetchCloudProductFitMap(supabase: any): Promise<ProductExtCacheMa
   try {
     const { data: files } = await supabase.storage
       .from('product-images')
-      .list('storefront', { limit: 15, sortBy: { column: 'name', order: 'desc' } });
+      .list('storefront', {
+        limit: 20,
+        search: 'fit-pricing-',
+        sortBy: { column: 'name', order: 'desc' },
+      });
     const latest = (files ?? []).find((f: any) => String(f.name).startsWith('fit-pricing-'));
     if (!latest) return {};
     const { data: pub } = supabase.storage
@@ -116,7 +120,7 @@ async function saveCloudProductFitEntry(
 
     const { data: existingFiles } = await supabase.storage
       .from('product-images')
-      .list('storefront', { limit: 25 });
+      .list('storefront', { limit: 25, search: 'fit-pricing-' });
     const oldPaths = (existingFiles ?? [])
       .filter((f: any) => String(f.name).startsWith('fit-pricing-'))
       .map((f: any) => `storefront/${f.name}`);
@@ -126,9 +130,14 @@ async function saveCloudProductFitEntry(
     const blob = new Blob([JSON.stringify(merged)], { type: 'application/json' });
     await supabase.storage
       .from('product-images')
-      .upload(`storefront/fit-pricing-${Date.now()}.json`, blob, {
-        contentType: 'application/json',
-      });
+      .upload(
+        `storefront/fit-pricing-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`,
+        blob,
+        {
+          contentType: 'application/json',
+          upsert: true,
+        }
+      );
   } catch {
     // non-blocking best-effort storage sync
   }
@@ -356,7 +365,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             const { data: extFiles } = await supabase.storage
               .from('product-images')
               .list('storefront', {
-                limit: 1,
+                limit: 20,
+                search: 'ext-',
                 sortBy: { column: 'name', order: 'desc' },
               });
             const latestFile = extFiles?.find((f) => f.name.startsWith('ext-'));
@@ -1103,7 +1113,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         try {
           const { data: existingFiles } = await supabase.storage
             .from('product-images')
-            .list('storefront', { limit: 20 });
+            .list('storefront', { limit: 25, search: 'ext-' });
           const oldPaths = (existingFiles ?? [])
             .filter((f) => f.name.startsWith('ext-'))
             .map((f) => `storefront/${f.name}`);
@@ -1115,9 +1125,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           });
           await supabase.storage
             .from('product-images')
-            .upload(`storefront/ext-${Date.now()}.json`, jsonBlob, {
-              contentType: 'application/json',
-            });
+            .upload(
+              `storefront/ext-${Date.now()}-${Math.random().toString(36).slice(2, 6)}.json`,
+              jsonBlob,
+              {
+                contentType: 'application/json',
+                upsert: true,
+              }
+            );
         } catch {
           // storage fallback best-effort
         }

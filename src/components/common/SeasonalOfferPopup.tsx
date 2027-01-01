@@ -4,9 +4,16 @@ import { ArrowRight, Sparkles, X } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { SeasonalOfferItem } from '../../types';
 
+function toLocalDateKey(now = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function isSeasonalOfferActive(offer: SeasonalOfferItem, now = new Date()): boolean {
   if (!offer || offer.status !== 'published') return false;
-  const today = now.toISOString().slice(0, 10);
+  const today = toLocalDateKey(now);
   if (offer.start_date && today < offer.start_date) return false;
   if (offer.end_date && today > offer.end_date) return false;
   return true;
@@ -24,7 +31,7 @@ function isOfferDismissed(offer: SeasonalOfferItem): boolean {
       return sessionStorage.getItem(key) === '1';
     }
     const storedDate = localStorage.getItem(key);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalDateKey();
     return storedDate === today;
   } catch {
     return false;
@@ -38,7 +45,7 @@ function markOfferDismissed(offer: SeasonalOfferItem): void {
     if (offer.frequency === 'session') {
       sessionStorage.setItem(key, '1');
     } else {
-      localStorage.setItem(key, new Date().toISOString().slice(0, 10));
+      localStorage.setItem(key, toLocalDateKey());
     }
   } catch {
     // storage quota fallback
@@ -112,7 +119,7 @@ export function SeasonalOfferPopup({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-label={visibleOffer.title || 'Seasonal Offer'}
@@ -120,7 +127,7 @@ export function SeasonalOfferPopup({
       onClick={handleClose}
     >
       <div
-        className="relative w-full max-w-lg rounded-[26px] bg-[#FBF8F3] border border-[#E4D9C8] overflow-hidden shadow-2xl animate-in fade-in"
+        className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-[26px] bg-[#FBF8F3] border border-[#E4D9C8] shadow-2xl animate-in fade-in"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -128,13 +135,13 @@ export function SeasonalOfferPopup({
           aria-label="Close seasonal offer popup"
           data-testid="seasonal-offer-close"
           onClick={handleClose}
-          className="absolute top-3.5 right-3.5 z-10 w-9 h-9 rounded-full bg-[#141414]/80 text-white hover:bg-[#141414] flex items-center justify-center cursor-pointer transition-colors"
+          className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-[#141414]/85 text-white hover:bg-[#141414] flex items-center justify-center cursor-pointer transition-colors"
         >
           <X className="w-4 h-4" />
         </button>
 
         {visibleOffer.banner_url && (
-          <div className="aspect-[16/10] w-full bg-[#EFE6D8] overflow-hidden">
+          <div className="aspect-[16/10] w-full max-h-[42dvh] bg-[#EFE6D8] overflow-hidden">
             <img
               src={visibleOffer.banner_url}
               alt={visibleOffer.title || visibleOffer.name}
