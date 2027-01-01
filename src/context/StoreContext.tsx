@@ -817,15 +817,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const saveCategory = async (category: Category) => {
     const supabase = getSupabaseClient();
-    if (supabase && !category.id.startsWith('cat-')) {
-      const { error } = await supabase.from('categories').upsert({
-        id: category.id.startsWith('new-') ? undefined : category.id,
-        name: category.name,
-        slug: category.slug,
-        description: category.description,
-        display_order: category.display_order,
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        category.id
+      );
+
+    if (supabase) {
+      const payload = {
+        name: category.name.trim(),
+        slug: category.slug.trim(),
+        description: category.description?.trim() || '',
+        display_order: Number(category.display_order || 1),
         image_url: category.image_url ?? null,
-      });
+      };
+      const { error } = isUuid
+        ? await supabase.from('categories').update(payload).eq('id', category.id)
+        : await supabase.from('categories').insert(payload);
       if (error) throw error;
       await refreshCatalog();
       return;
@@ -833,8 +840,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     setCategories((prev) => {
       const exists = prev.some((c) => c.id === category.id);
+      const savedId =
+        category.id && !category.id.startsWith('new-')
+          ? category.id
+          : `cat-${Date.now()}`;
+      const nextCat = { ...category, id: savedId };
       const next = (
-        exists ? prev.map((c) => (c.id === category.id ? category : c)) : [...prev, category]
+        exists ? prev.map((c) => (c.id === category.id ? nextCat : c)) : [...prev, nextCat]
       ).sort((a, b) => a.display_order - b.display_order);
       writeLocal(LOCAL_KEYS.CATEGORIES, next);
       return next;
@@ -843,7 +855,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteCategory = async (categoryId: string) => {
     const supabase = getSupabaseClient();
-    if (supabase && !categoryId.startsWith('cat-')) {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        categoryId
+      );
+    if (supabase && isUuid) {
       const { error } = await supabase.from('categories').delete().eq('id', categoryId);
       if (error) throw error;
       await refreshCatalog();

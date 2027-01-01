@@ -28,6 +28,12 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { StorefrontSettingsPanel } from '../../components/admin/StorefrontSettingsPanel';
+import { OrderSalesAnalyticsBar } from '../../components/admin/OrderSalesAnalyticsBar';
+import {
+  filterOrdersByDate,
+  getDefaultDateKeys,
+  OrderDateFilterState,
+} from '../../lib/orderAnalytics';
 import { useStore } from '../../context/StoreContext';
 import { getSupabaseClient, isSupabaseConfigured } from '../../lib/supabase';
 import {
@@ -109,6 +115,17 @@ export function AdminDashboardPage() {
 
   // Category Form State
   const [editingCategory, setEditingCategory] = useState<Partial<Category> | null>(null);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
+
+  // Order Date Filter States (Today / Yesterday / By Day / By Month)
+  const [normalOrderFilter, setNormalOrderFilter] = useState<OrderDateFilterState>(() => {
+    const { todayKey, monthKey } = getDefaultDateKeys();
+    return { mode: 'all', dayValue: todayKey, monthValue: monthKey };
+  });
+  const [studioOrderFilter, setStudioOrderFilter] = useState<OrderDateFilterState>(() => {
+    const { todayKey, monthKey } = getDefaultDateKeys();
+    return { mode: 'all', dayValue: todayKey, monthValue: monthKey };
+  });
 
   // Customizer Colors & Settings State
   const [customizerColorName, setCustomizerColorName] = useState('');
@@ -194,6 +211,16 @@ export function AdminDashboardPage() {
   const studio3dOrders = useMemo(
     () => orders.filter((o) => is3DOrder(o)),
     [orders, is3DOrder]
+  );
+
+  const filteredNormalOrders = useMemo(
+    () => filterOrdersByDate(normalOrders, normalOrderFilter),
+    [normalOrders, normalOrderFilter]
+  );
+
+  const filteredStudio3dOrders = useMemo(
+    () => filterOrdersByDate(studio3dOrders, studioOrderFilter),
+    [studio3dOrders, studioOrderFilter]
   );
 
   // KPI Metrics
@@ -768,6 +795,7 @@ export function AdminDashboardPage() {
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCategory?.name) return;
+    setCategoryError(null);
     const slug =
       editingCategory.slug?.trim() ||
       editingCategory.name
@@ -775,15 +803,25 @@ export function AdminDashboardPage() {
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/(^-|-$)/g, '');
 
-    await saveCategory({
-      id: editingCategory.id || `cat-${Date.now()}`,
-      name: editingCategory.name.trim(),
-      slug,
-      description: editingCategory.description?.trim() || '',
-      display_order: Number(editingCategory.display_order ?? categories.length + 1),
-      image_url: editingCategory.image_url,
-    });
-    setEditingCategory(null);
+    try {
+      await saveCategory({
+        id: editingCategory.id || 'new',
+        name: editingCategory.name.trim(),
+        slug,
+        description: editingCategory.description?.trim() || '',
+        display_order: Number(editingCategory.display_order ?? categories.length + 1),
+        image_url: editingCategory.image_url,
+      });
+      setEditingCategory(null);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === 'object' && err !== null && 'message' in err
+            ? String((err as { message: unknown }).message)
+            : 'Unable to save category.';
+      setCategoryError(msg);
+    }
   };
 
   // ==========================================
@@ -909,7 +947,7 @@ export function AdminDashboardPage() {
     URL.revokeObjectURL(url);
   };
 
-  const exportAllOrdersCsv = () => {
+  const exportAllOrdersCsv = (listToExport: OrderRecord[] = orders) => {
     const headers = [
       'Order Number',
       'Date',
@@ -929,7 +967,7 @@ export function AdminDashboardPage() {
       'Items',
     ];
     const esc = (val: unknown) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-    const rows = orders.map((o) =>
+    const rows = listToExport.map((o) =>
       [
         o.order_number,
         new Date(o.created_at).toISOString(),
@@ -1133,6 +1171,17 @@ export function AdminDashboardPage() {
                   <p className="font-display text-3xl font-bold mt-3 text-[#141414]">{kpi.value}</p>
                 </div>
               ))}
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="font-display text-sm font-bold uppercase tracking-[0.16em] text-[#5C564E]">
+                Sales Performance (Today / Yesterday / This Month)
+              </h2>
+              <OrderSalesAnalyticsBar
+                allOrders={orders}
+                filteredOrders={orders}
+                showFilterControls={false}
+              />
             </div>
           </div>
         )}
@@ -1902,6 +1951,12 @@ export function AdminDashboardPage() {
               </button>
             </div>
 
+            {categoryError && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 font-medium">
+                {categoryError}
+              </div>
+            )}
+
             {editingCategory && (
               <form
                 onSubmit={handleSaveCategory}
@@ -2049,24 +2104,33 @@ export function AdminDashboardPage() {
                   all orders & addresses as CSV.
                 </p>
               </div>
-              {orders.length > 0 && (
+              {filteredNormalOrders.length > 0 && (
                 <button
                   type="button"
-                  onClick={exportAllOrdersCsv}
+                  onClick={() => exportAllOrdersCsv(filteredNormalOrders)}
                   className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#141414] text-white font-bold text-xs uppercase tracking-[0.14em] hover:bg-[#9E7E52] transition-colors cursor-pointer"
                 >
-                  <FileSpreadsheet className="w-4 h-4" /> Export All Addresses (CSV)
+                  <FileSpreadsheet className="w-4 h-4" /> Export Filtered CSV
                 </button>
               )}
             </div>
 
-            {normalOrders.length === 0 ? (
+            <OrderSalesAnalyticsBar
+              allOrders={normalOrders}
+              filteredOrders={filteredNormalOrders}
+              filter={normalOrderFilter}
+              onFilterChange={setNormalOrderFilter}
+            />
+
+            {filteredNormalOrders.length === 0 ? (
               <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
-                No normal product orders placed yet. Custom 3D orders appear separately under the 3D Orders tab.
+                {normalOrders.length === 0
+                  ? 'No normal product orders placed yet. Custom 3D orders appear separately under the 3D Orders tab.'
+                  : 'No orders match the selected day or month filter.'}
               </div>
             ) : (
               <div className="space-y-4">
-                {normalOrders.map((ord) => (
+                {filteredNormalOrders.map((ord) => (
                   <div
                     key={ord.id}
                     className="rounded-[22px] bg-white border border-[#E4D9C8] p-6 space-y-4 shadow-xs"
@@ -2621,7 +2685,7 @@ export function AdminDashboardPage() {
           <div className="space-y-6">
             <div>
               <h1 className="font-display text-2xl font-bold uppercase tracking-tight">
-                3D Orders — Custom Studio Queue ({studio3dOrders.length})
+                3D Orders — Custom Studio Queue ({filteredStudio3dOrders.length})
               </h1>
               <p className="text-xs text-[#5C564E] mt-1">
                 Orders placed through the 3D Customization Studio. Inspect selected designs, size
@@ -2630,13 +2694,22 @@ export function AdminDashboardPage() {
               </p>
             </div>
 
-            {studio3dOrders.length === 0 ? (
+            <OrderSalesAnalyticsBar
+              allOrders={studio3dOrders}
+              filteredOrders={filteredStudio3dOrders}
+              filter={studioOrderFilter}
+              onFilterChange={setStudioOrderFilter}
+            />
+
+            {filteredStudio3dOrders.length === 0 ? (
               <div className="rounded-[22px] bg-white border border-[#E4D9C8] p-12 text-center text-sm text-[#5C564E]">
-                No orders have been placed through the 3D Customization Studio yet.
+                {studio3dOrders.length === 0
+                  ? 'No orders have been placed through the 3D Customization Studio yet.'
+                  : 'No 3D custom orders match the selected day or month filter.'}
               </div>
             ) : (
               <div className="space-y-6">
-                {studio3dOrders.map((ord) => {
+                {filteredStudio3dOrders.map((ord) => {
                   const draft = orderPriceDrafts[ord.id] ?? {
                     finalPrice: String(ord.approved_final_price ?? ord.grand_total),
                     notes: ord.admin_price_notes ?? '',
