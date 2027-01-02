@@ -65,10 +65,12 @@ export function SeasonalOfferPopup({
   const { siteSettings } = useStore();
   const location = useLocation();
   const [visibleOffer, setVisibleOffer] = useState<SeasonalOfferItem | null>(null);
+  const [bannerObjectUrl, setBannerObjectUrl] = useState<string | null>(null);
   const [closedInPageIds, setClosedInPageIds] = useState<string[]>([]);
 
   useEffect(() => {
     if (previewOffer) {
+      setBannerObjectUrl(null);
       setVisibleOffer(previewOffer);
       return;
     }
@@ -91,39 +93,56 @@ export function SeasonalOfferPopup({
     }
 
     let cancelled = false;
+    let createdBlobUrl: string | null = null;
     const delayMs = Math.max(0, Number(activeOffer.delay_seconds ?? 2) * 1000);
     const delayPromise = new Promise<void>((resolve) => {
       window.setTimeout(resolve, delayMs);
     });
 
     const imageReadyPromise = activeOffer.banner_url
-      ? new Promise<void>((resolve) => {
-          const img = new Image();
-          const fallbackTimer = window.setTimeout(resolve, Math.max(delayMs, 3500));
-          const done = () => {
-            window.clearTimeout(fallbackTimer);
-            resolve();
-          };
-          img.onload = () => {
-            if (typeof img.decode === 'function') {
-              img.decode().then(done, done);
-            } else {
-              done();
+      ? (async () => {
+          const controller = new AbortController();
+          const timeoutId = window.setTimeout(() => controller.abort(), 5000);
+          try {
+            const resp = await fetch(activeOffer.banner_url, {
+              signal: controller.signal,
+              priority: 'high',
+            } as RequestInit);
+            if (resp.ok) {
+              const blob = await resp.blob();
+              if (!cancelled) {
+                createdBlobUrl = URL.createObjectURL(blob);
+                const img = new Image();
+                img.src = createdBlobUrl;
+                await new Promise<void>((res) => {
+                  img.onload = () => res();
+                  img.onerror = () => res();
+                  window.setTimeout(res, 800);
+                });
+              }
             }
-          };
-          img.onerror = done;
-          img.src = activeOffer.banner_url;
-        })
+          } catch {
+            // Fallback gracefully to direct URL if fetch/abort fails
+          } finally {
+            window.clearTimeout(timeoutId);
+          }
+        })()
       : Promise.resolve();
 
     Promise.all([delayPromise, imageReadyPromise]).then(() => {
       if (!cancelled) {
+        setBannerObjectUrl(createdBlobUrl);
         setVisibleOffer(activeOffer);
+      } else if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
       }
     });
 
     return () => {
       cancelled = true;
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
+      }
     };
   }, [previewOffer, siteSettings.seasonal_offers, location.pathname, closedInPageIds]);
 
@@ -169,11 +188,13 @@ export function SeasonalOfferPopup({
           <X className="w-4 h-4" />
         </button>
 
-        {visibleOffer.banner_url && (
+        {(bannerObjectUrl || visibleOffer.banner_url) && (
           <div className="aspect-[16/10] w-full max-h-[42dvh] bg-[#EFE6D8] overflow-hidden">
             <img
-              src={visibleOffer.banner_url}
+              src={bannerObjectUrl || visibleOffer.banner_url}
               alt={visibleOffer.title || visibleOffer.name}
+              decoding="sync"
+              fetchPriority="high"
               className="w-full h-full object-cover"
             />
           </div>

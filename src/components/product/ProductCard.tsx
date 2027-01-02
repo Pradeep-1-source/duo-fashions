@@ -77,6 +77,8 @@ export function ProductCard({
           src={primaryImage}
           alt={product.name}
           loading="lazy"
+          decoding="async"
+          fetchPriority="low"
           className={`w-full h-full object-cover object-center transition-all duration-500 ${
             secondaryImage ? 'group-hover:opacity-0' : 'group-hover:scale-105'
           }`}
@@ -87,6 +89,8 @@ export function ProductCard({
             src={secondaryImage}
             alt={`${product.name} alternate view`}
             loading="lazy"
+            decoding="async"
+            fetchPriority="low"
             className="absolute inset-0 w-full h-full object-cover object-center opacity-0 group-hover:opacity-100 group-hover:scale-105 transition-all duration-500"
           />
         )}
