@@ -82,6 +82,26 @@ interface ProductExtCacheEntry {
 
 type ProductExtCacheMap = Record<string, ProductExtCacheEntry>;
 
+let inFlightCatalogRefresh: Promise<void> | null = null;
+
+async function fetchStorageFileJson<T>(
+  supabase: any,
+  fileName: string | undefined
+): Promise<T | null> {
+  if (!fileName) return null;
+  try {
+    const { data: pub } = supabase.storage
+      .from('product-images')
+      .getPublicUrl(`storefront/${fileName}`);
+    if (!pub?.publicUrl) return null;
+    const resp = await fetch(`${pub.publicUrl}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!resp.ok) return null;
+    return (await resp.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function fetchCloudJson<T>(
   supabase: any,
   prefix: string
@@ -95,14 +115,7 @@ async function fetchCloudJson<T>(
         sortBy: { column: 'name', order: 'desc' },
       });
     const latest = (files ?? []).find((f: any) => String(f.name).startsWith(prefix));
-    if (!latest) return null;
-    const { data: pub } = supabase.storage
-      .from('product-images')
-      .getPublicUrl(`storefront/${latest.name}`);
-    if (!pub?.publicUrl) return null;
-    const resp = await fetch(`${pub.publicUrl}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!resp.ok) return null;
-    return (await resp.json()) as T;
+    return fetchStorageFileJson<T>(supabase, latest?.name);
   } catch {
     return null;
   }
@@ -348,48 +361,55 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const refreshCatalog = useCallback(async () => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
+    if (inFlightCatalogRefresh) return inFlightCatalogRefresh;
 
-    setLoading(true);
-    setCatalogError(null);
-    try {
-      const [catRes, prodRes, shipRes, settingsRes] = await Promise.all([
-        supabase.from('categories').select('*').order('display_order', { ascending: true }),
-        supabase
-          .from('products')
-          .select('*, categories(name, slug), product_images(*), product_variants(*)')
-          .eq('is_active', true)
-          .gt('stock_quantity', 0)
-          .order('created_at', { ascending: false }),
-        supabase.from('shipping_rules').select('*').order('sort_order', { ascending: true }),
-        supabase.from('site_settings').select('*').limit(1).maybeSingle(),
-      ]);
+    const run = (async () => {
+      setLoading(true);
+      setCatalogError(null);
+      try {
+        const [
+          catRes,
+          prodRes,
+          shipRes,
+          settingsRes,
+          storefrontListRes,
+          recentRes,
+        ] = await Promise.all([
+          supabase.from('categories').select('*').order('display_order', { ascending: true }),
+          supabase
+            .from('products')
+            .select('*, categories(name, slug), product_images(*), product_variants(*)')
+            .eq('is_active', true)
+            .gt('stock_quantity', 0)
+            .order('created_at', { ascending: false }),
+          supabase.from('shipping_rules').select('*').order('sort_order', { ascending: true }),
+          supabase.from('site_settings').select('*').limit(1).maybeSingle(),
+          supabase.storage
+            .from('product-images')
+            .list('storefront', { limit: 100, sortBy: { column: 'name', order: 'desc' } }),
+          supabase.rpc('get_recent_purchase_cities', { limit_count: 10 }),
+        ]);
 
-      if (catRes.error) {
-        console.error('Failed to fetch categories:', catRes.error);
-      } else if (catRes.data) {
-        setCategories(catRes.data);
-      }
-
-      if (prodRes.error) {
-        setCatalogError(prodRes.error.message || 'Unable to load products from catalog.');
-      } else if (prodRes.data) {
-        const hasStudioCol = prodRes.data.some((row: any) => typeof row.is_studio_only === 'boolean');
-        if (hasStudioCol) {
-          setStudioColumnReady(true);
-        } else {
-          const cloudStudio = await fetchCloudStudioProducts(supabase);
-          if (cloudStudio) {
-            setLocalStudioFallback(cloudStudio);
-            writeLocal(LOCAL_KEYS.STUDIO_FALLBACK, cloudStudio);
-          }
+        if (catRes.error) {
+          console.error('Failed to fetch categories:', catRes.error);
+        } else if (catRes.data) {
+          setCategories(catRes.data);
         }
-        const needsFitMap = prodRes.data.some((row: any) => row.fit_pricing === undefined);
-        const cloudFitMap = needsFitMap ? await fetchCloudProductFitMap(supabase) : undefined;
-        setStorefrontProducts(prodRes.data.map((r: any) => mapProductRow(r, cloudFitMap)));
-      }
 
-      if (shipRes.data && shipRes.data.length > 0) {
-        const mappedRules: ShippingRule[] = shipRes.data.map((r: any) => ({
+        const sfFiles = storefrontListRes.data ?? [];
+        const latestName = (prefix: string) =>
+          sfFiles.find((f: any) => String(f.name).startsWith(prefix))?.name as
+            | string
+            | undefined;
+
+        const hasStudioCol =
+          Array.isArray(prodRes.data) &&
+          prodRes.data.some((row: any) => typeof row.is_studio_only === 'boolean');
+        const needsFitMap =
+          Array.isArray(prodRes.data) &&
+          prodRes.data.some((row: any) => row.fit_pricing === undefined);
+
+        const rawShipRules: ShippingRule[] = (shipRes.data ?? []).map((r: any) => ({
           ...r,
           region_type: r.region_type || 'weight_only',
           state_name: r.state_name ?? null,
@@ -397,155 +417,180 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           base_charge: Number(r.base_charge),
           extra_charge_per_step: r.extra_charge_per_step ? Number(r.extra_charge_per_step) : null,
         }));
-        const hasRegional = mappedRules.some(
+        const hasRegionalShip = rawShipRules.some(
           (r) =>
             r.region_type === 'state' ||
             r.region_type === 'city_state' ||
             r.region_type === 'zone_north'
         );
-        if (hasRegional) {
-          setShippingRules(mappedRules);
-        } else {
-          const cloudShip = await fetchCloudShippingRules(supabase);
-          setShippingRules(cloudShip ?? SEED_SHIPPING_RULES);
-        }
-      } else {
-        const cloudShip = await fetchCloudShippingRules(supabase);
-        setShippingRules(cloudShip ?? SEED_SHIPPING_RULES);
-      }
 
-      if (settingsRes.data) {
-        const localExt = readLocal<Partial<SiteSettings>>(LOCAL_KEYS.SETTINGS_EXTENDED, {});
         const dbRow = settingsRes.data;
+        const needsExtJson = Boolean(dbRow && dbRow.seasonal_offers === undefined);
 
-        // If migration 004 columns aren't in Postgres yet, fetch shared cloud config from Supabase Storage
-        let cloudExt: Partial<SiteSettings> = {};
-        if (dbRow.seasonal_offers === undefined) {
-          cloudExt = (await fetchCloudJson<Partial<SiteSettings>>(supabase, 'ext-')) ?? {};
+        // Fetch all needed cloud Storage JSONs concurrently instead of sequentially
+        const [cloudExt, cloudStudio, cloudFitMap, cloudShip] = await Promise.all([
+          needsExtJson
+            ? fetchStorageFileJson<Partial<SiteSettings>>(supabase, latestName('ext-'))
+            : Promise.resolve(null),
+          !hasStudioCol && !prodRes.error
+            ? fetchStorageFileJson<Product[]>(supabase, latestName('studio-products-'))
+            : Promise.resolve(null),
+          needsFitMap && !prodRes.error
+            ? fetchStorageFileJson<ProductExtCacheMap>(supabase, latestName('fit-pricing-'))
+            : Promise.resolve(null),
+          !hasRegionalShip
+            ? fetchStorageFileJson<ShippingRule[]>(supabase, latestName('shipping-rules-'))
+            : Promise.resolve(null),
+        ]);
+
+        if (dbRow) {
+          const localExt = readLocal<Partial<SiteSettings>>(LOCAL_KEYS.SETTINGS_EXTENDED, {});
+          const extData: Partial<SiteSettings> = cloudExt ?? {};
+
+          const resolvedEmail =
+            !dbRow.support_email || dbRow.support_email === 'atelier@duofashions.com'
+              ? SEED_SITE_SETTINGS.support_email
+              : dbRow.support_email;
+          const resolvedPhone =
+            !dbRow.support_phone || dbRow.support_phone === '+91 98765 43210'
+              ? SEED_SITE_SETTINGS.support_phone
+              : dbRow.support_phone;
+
+          setSiteSettings({
+            ...SEED_SITE_SETTINGS,
+            ...localExt,
+            ...extData,
+            ...dbRow,
+            support_email: resolvedEmail,
+            support_phone: resolvedPhone,
+            customization_surcharge: Number(dbRow.customization_surcharge ?? 250),
+            default_delivery_estimate:
+              dbRow.default_delivery_estimate ||
+              extData.default_delivery_estimate ||
+              localExt.default_delivery_estimate ||
+              SEED_SITE_SETTINGS.default_delivery_estimate,
+            whatsapp_number:
+              dbRow.whatsapp_number ||
+              extData.whatsapp_number ||
+              localExt.whatsapp_number ||
+              SEED_SITE_SETTINGS.whatsapp_number,
+            whatsapp_message:
+              dbRow.whatsapp_message ||
+              extData.whatsapp_message ||
+              localExt.whatsapp_message ||
+              SEED_SITE_SETTINGS.whatsapp_message,
+            customizer_colors: Array.isArray(dbRow.customizer_colors)
+              ? dbRow.customizer_colors
+              : SEED_SITE_SETTINGS.customizer_colors,
+            size_chart_regular_url:
+              ((u) =>
+                !u || u === '/images/size-chart-regular.svg'
+                  ? SEED_SITE_SETTINGS.size_chart_regular_url
+                  : u)(
+                dbRow.size_chart_regular_url ||
+                  extData.size_chart_regular_url ||
+                  localExt.size_chart_regular_url
+              ),
+            size_chart_oversized_url:
+              ((u) =>
+                !u || u === '/images/size-chart-oversized.svg'
+                  ? SEED_SITE_SETTINGS.size_chart_oversized_url
+                  : u)(
+                dbRow.size_chart_oversized_url ||
+                  extData.size_chart_oversized_url ||
+                  localExt.size_chart_oversized_url
+              ),
+            trust_bar_enabled:
+              typeof dbRow.trust_bar_enabled === 'boolean'
+                ? dbRow.trust_bar_enabled
+                : typeof extData.trust_bar_enabled === 'boolean'
+                  ? extData.trust_bar_enabled
+                  : typeof localExt.trust_bar_enabled === 'boolean'
+                    ? localExt.trust_bar_enabled
+                    : SEED_SITE_SETTINGS.trust_bar_enabled,
+            trust_labels: Array.isArray(dbRow.trust_labels)
+              ? dbRow.trust_labels
+              : Array.isArray(extData.trust_labels)
+                ? extData.trust_labels
+                : Array.isArray(localExt.trust_labels)
+                  ? localExt.trust_labels
+                  : SEED_SITE_SETTINGS.trust_labels,
+            brand_experience:
+              dbRow.brand_experience && typeof dbRow.brand_experience === 'object'
+                ? { ...SEED_SITE_SETTINGS.brand_experience!, ...dbRow.brand_experience }
+                : extData.brand_experience ??
+                  localExt.brand_experience ??
+                  SEED_SITE_SETTINGS.brand_experience,
+            seasonal_offers: Array.isArray(dbRow.seasonal_offers)
+              ? dbRow.seasonal_offers
+              : Array.isArray(extData.seasonal_offers)
+                ? extData.seasonal_offers
+                : Array.isArray(localExt.seasonal_offers)
+                  ? localExt.seasonal_offers
+                  : SEED_SITE_SETTINGS.seasonal_offers,
+            recent_purchase_enabled:
+              typeof dbRow.recent_purchase_enabled === 'boolean'
+                ? dbRow.recent_purchase_enabled
+                : typeof extData.recent_purchase_enabled === 'boolean'
+                  ? extData.recent_purchase_enabled
+                  : typeof localExt.recent_purchase_enabled === 'boolean'
+                    ? localExt.recent_purchase_enabled
+                    : SEED_SITE_SETTINGS.recent_purchase_enabled,
+            recent_purchase_interval_seconds: Number(
+              dbRow.recent_purchase_interval_seconds ??
+                extData.recent_purchase_interval_seconds ??
+                localExt.recent_purchase_interval_seconds ??
+                SEED_SITE_SETTINGS.recent_purchase_interval_seconds
+            ),
+          });
         }
 
-        const resolvedEmail =
-          !dbRow.support_email || dbRow.support_email === 'atelier@duofashions.com'
-            ? SEED_SITE_SETTINGS.support_email
-            : dbRow.support_email;
-        const resolvedPhone =
-          !dbRow.support_phone || dbRow.support_phone === '+91 98765 43210'
-            ? SEED_SITE_SETTINGS.support_phone
-            : dbRow.support_phone;
-        setSiteSettings({
-          ...SEED_SITE_SETTINGS,
-          ...localExt,
-          ...cloudExt,
-          ...dbRow,
-          support_email: resolvedEmail,
-          support_phone: resolvedPhone,
-          customization_surcharge: Number(dbRow.customization_surcharge ?? 250),
-          default_delivery_estimate:
-            dbRow.default_delivery_estimate ||
-            cloudExt.default_delivery_estimate ||
-            localExt.default_delivery_estimate ||
-            SEED_SITE_SETTINGS.default_delivery_estimate,
-          whatsapp_number:
-            dbRow.whatsapp_number ||
-            cloudExt.whatsapp_number ||
-            localExt.whatsapp_number ||
-            SEED_SITE_SETTINGS.whatsapp_number,
-          whatsapp_message:
-            dbRow.whatsapp_message ||
-            cloudExt.whatsapp_message ||
-            localExt.whatsapp_message ||
-            SEED_SITE_SETTINGS.whatsapp_message,
-          customizer_colors: Array.isArray(dbRow.customizer_colors)
-            ? dbRow.customizer_colors
-            : SEED_SITE_SETTINGS.customizer_colors,
-          size_chart_regular_url:
-            ((u) =>
-              !u || u === '/images/size-chart-regular.svg'
-                ? SEED_SITE_SETTINGS.size_chart_regular_url
-                : u)(
-              dbRow.size_chart_regular_url ||
-                cloudExt.size_chart_regular_url ||
-                localExt.size_chart_regular_url
-            ),
-          size_chart_oversized_url:
-            ((u) =>
-              !u || u === '/images/size-chart-oversized.svg'
-                ? SEED_SITE_SETTINGS.size_chart_oversized_url
-                : u)(
-              dbRow.size_chart_oversized_url ||
-                cloudExt.size_chart_oversized_url ||
-                localExt.size_chart_oversized_url
-            ),
-          trust_bar_enabled:
-            typeof dbRow.trust_bar_enabled === 'boolean'
-              ? dbRow.trust_bar_enabled
-              : typeof cloudExt.trust_bar_enabled === 'boolean'
-                ? cloudExt.trust_bar_enabled
-                : typeof localExt.trust_bar_enabled === 'boolean'
-                  ? localExt.trust_bar_enabled
-                  : SEED_SITE_SETTINGS.trust_bar_enabled,
-          trust_labels: Array.isArray(dbRow.trust_labels)
-            ? dbRow.trust_labels
-            : Array.isArray(cloudExt.trust_labels)
-              ? cloudExt.trust_labels
-              : Array.isArray(localExt.trust_labels)
-                ? localExt.trust_labels
-                : SEED_SITE_SETTINGS.trust_labels,
-          brand_experience:
-            dbRow.brand_experience && typeof dbRow.brand_experience === 'object'
-              ? { ...SEED_SITE_SETTINGS.brand_experience!, ...dbRow.brand_experience }
-              : cloudExt.brand_experience ??
-                localExt.brand_experience ??
-                SEED_SITE_SETTINGS.brand_experience,
-          seasonal_offers: Array.isArray(dbRow.seasonal_offers)
-            ? dbRow.seasonal_offers
-            : Array.isArray(cloudExt.seasonal_offers)
-              ? cloudExt.seasonal_offers
-              : Array.isArray(localExt.seasonal_offers)
-                ? localExt.seasonal_offers
-                : SEED_SITE_SETTINGS.seasonal_offers,
-          recent_purchase_enabled:
-            typeof dbRow.recent_purchase_enabled === 'boolean'
-              ? dbRow.recent_purchase_enabled
-              : typeof cloudExt.recent_purchase_enabled === 'boolean'
-                ? cloudExt.recent_purchase_enabled
-                : typeof localExt.recent_purchase_enabled === 'boolean'
-                  ? localExt.recent_purchase_enabled
-                  : SEED_SITE_SETTINGS.recent_purchase_enabled,
-          recent_purchase_interval_seconds: Number(
-            dbRow.recent_purchase_interval_seconds ??
-              cloudExt.recent_purchase_interval_seconds ??
-              localExt.recent_purchase_interval_seconds ??
-              SEED_SITE_SETTINGS.recent_purchase_interval_seconds
-          ),
-        });
-      }
+        if (prodRes.error) {
+          setCatalogError(prodRes.error.message || 'Unable to load products from catalog.');
+        } else if (prodRes.data) {
+          if (hasStudioCol) {
+            setStudioColumnReady(true);
+          } else if (Array.isArray(cloudStudio)) {
+            setLocalStudioFallback(cloudStudio);
+            writeLocal(LOCAL_KEYS.STUDIO_FALLBACK, cloudStudio);
+          }
+          setStorefrontProducts(prodRes.data.map((r: any) => mapProductRow(r, cloudFitMap ?? undefined)));
+        }
 
-      // Strictly genuine paid orders city-only feed (zero fake orders, zero PII)
-      const { data: recentRpc, error: recentErr } = await supabase.rpc(
-        'get_recent_purchase_cities',
-        { limit_count: 10 }
-      );
-      if (!recentErr && Array.isArray(recentRpc)) {
-        setRecentPaidPurchases(
-          recentRpc
-            .filter((r: any) => Boolean(r?.city && String(r.city).trim()))
-            .map((r: any) => ({
-              city: String(r.city).trim(),
-              item_name: String(r.item_name || 'T-shirt'),
-              created_at: String(r.created_at || new Date().toISOString()),
-            }))
+        if (hasRegionalShip) {
+          setShippingRules(rawShipRules);
+        } else {
+          setShippingRules(
+            Array.isArray(cloudShip) && cloudShip.length > 0 ? cloudShip : SEED_SHIPPING_RULES
+          );
+        }
+
+        // Strictly genuine paid orders city-only feed (zero fake orders, zero PII)
+        if (!recentRes.error && Array.isArray(recentRes.data)) {
+          setRecentPaidPurchases(
+            recentRes.data
+              .filter((r: any) => Boolean(r?.city && String(r.city).trim()))
+              .map((r: any) => ({
+                city: String(r.city).trim(),
+                item_name: String(r.item_name || 'T-shirt'),
+                created_at: String(r.created_at || new Date().toISOString()),
+              }))
+          );
+        } else {
+          setRecentPaidPurchases([]);
+        }
+      } catch (err) {
+        setCatalogError(
+          err instanceof Error ? err.message : 'Network error loading product catalog.'
         );
-      } else {
-        setRecentPaidPurchases([]);
+      } finally {
+        setLoading(false);
+        inFlightCatalogRefresh = null;
       }
-    } catch (err) {
-      setCatalogError(
-        err instanceof Error ? err.message : 'Network error loading product catalog.'
-      );
-    } finally {
-      setLoading(false);
-    }
+    })();
+
+    inFlightCatalogRefresh = run;
+    return run;
   }, []);
 
   const refreshAdminProducts = useCallback(async () => {

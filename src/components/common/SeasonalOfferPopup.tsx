@@ -90,12 +90,37 @@ export function SeasonalOfferPopup({
       return;
     }
 
+    let cancelled = false;
     const delayMs = Math.max(0, Number(activeOffer.delay_seconds ?? 2) * 1000);
-    const timer = window.setTimeout(() => {
-      setVisibleOffer(activeOffer);
-    }, delayMs);
+    const delayPromise = new Promise<void>((resolve) => {
+      window.setTimeout(resolve, delayMs);
+    });
 
-    return () => window.clearTimeout(timer);
+    const imageReadyPromise = activeOffer.banner_url
+      ? new Promise<void>((resolve) => {
+          const img = new Image();
+          const fallbackTimer = window.setTimeout(resolve, Math.max(delayMs, 1500));
+          img.onload = () => {
+            window.clearTimeout(fallbackTimer);
+            resolve();
+          };
+          img.onerror = () => {
+            window.clearTimeout(fallbackTimer);
+            resolve();
+          };
+          img.src = activeOffer.banner_url;
+        })
+      : Promise.resolve();
+
+    Promise.all([delayPromise, imageReadyPromise]).then(() => {
+      if (!cancelled) {
+        setVisibleOffer(activeOffer);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [previewOffer, siteSettings.seasonal_offers, location.pathname, closedInPageIds]);
 
   const handleClose = () => {

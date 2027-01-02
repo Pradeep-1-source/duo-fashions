@@ -134,6 +134,10 @@ export default defineConfig({
   build: {
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
+    modulePreload: {
+      resolveDependencies: (_filename, deps) =>
+        deps.filter((dep) => !dep.includes('three-vendor')),
+    },
     rollupOptions: {
       output: {
         manualChunks: {
