@@ -97,7 +97,16 @@ export function getProductSizePrice(product: Product, size: string): number {
 }
 
 /**
- * Resolves normalized Regular Fit and Oversized Fit availability & pricing for a product.
+ * Returns clean human-readable display label for a garment fit key.
+ */
+export function formatFitLabel(fit?: GarmentFit | string | null): string {
+  if (fit === 'regular') return 'Regular Fit';
+  if (fit === 'acid_wash') return 'Acid Wash';
+  return 'Oversized Fit';
+}
+
+/**
+ * Resolves normalized Regular Fit, Oversized Fit, and Acid Wash availability & pricing for a product.
  * Falls back cleanly for legacy products without an explicit `fit_pricing` payload.
  */
 export function resolveProductFitPricing(product: Product): ProductFitPricing {
@@ -106,9 +115,10 @@ export function resolveProductFitPricing(product: Product): ProductFitPricing {
 
   const normalizeOption = (
     opt: Partial<{ enabled: boolean; price: number; size_prices?: Record<string, number> }> | undefined,
-    fallbackPrice: number
+    fallbackPrice: number,
+    defaultEnabled = true
   ) => ({
-    enabled: opt?.enabled !== false,
+    enabled: opt ? opt.enabled !== false : defaultEnabled,
     price:
       typeof opt?.price === 'number' && !Number.isNaN(opt.price) && opt.price > 0
         ? Number(opt.price)
@@ -121,10 +131,11 @@ export function resolveProductFitPricing(product: Product): ProductFitPricing {
           : {},
   });
 
-  if (fp && (fp.regular || fp.oversized)) {
+  if (fp && (fp.regular || fp.oversized || fp.acid_wash)) {
     return {
-      regular: normalizeOption(fp.regular, basePrice),
-      oversized: normalizeOption(fp.oversized, basePrice),
+      regular: normalizeOption(fp.regular, basePrice, true),
+      oversized: normalizeOption(fp.oversized, basePrice, true),
+      acid_wash: normalizeOption(fp.acid_wash, basePrice, product.fit === 'acid_wash'),
     };
   }
 
@@ -139,6 +150,11 @@ export function resolveProductFitPricing(product: Product): ProductFitPricing {
       price: basePrice,
       size_prices: product.size_prices ? { ...product.size_prices } : {},
     },
+    acid_wash: {
+      enabled: product.fit === 'acid_wash',
+      price: basePrice,
+      size_prices: product.size_prices ? { ...product.size_prices } : {},
+    },
   };
 }
 
@@ -150,6 +166,7 @@ export function getProductDefaultFit(product: Product): GarmentFit {
   if (fp[product.fit]?.enabled) return product.fit;
   if (fp.regular.enabled) return 'regular';
   if (fp.oversized.enabled) return 'oversized';
+  if (fp.acid_wash?.enabled) return 'acid_wash';
   return product.fit;
 }
 
@@ -188,11 +205,12 @@ export function getProductStartingPrice(product: Product): number {
   if (product.fit_pricing) {
     const fp = resolveProductFitPricing(product);
     const candidatePrices: number[] = [];
-    (['regular', 'oversized'] as const).forEach((f) => {
-      if (!fp[f].enabled) return;
-      candidatePrices.push(fp[f].price);
+    (['regular', 'oversized', 'acid_wash'] as const).forEach((f) => {
+      const opt = fp[f];
+      if (!opt?.enabled) return;
+      candidatePrices.push(opt.price);
       for (const sz of product.available_sizes) {
-        const p = fp[f].size_prices?.[sz];
+        const p = opt.size_prices?.[sz];
         if (typeof p === 'number' && !Number.isNaN(p) && p > 0) candidatePrices.push(p);
       }
     });

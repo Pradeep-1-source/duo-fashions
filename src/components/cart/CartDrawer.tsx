@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Minus, Plus, ShoppingBag, Trash2, X, Scale, Truck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
+import { formatFitLabel } from '../../lib/shipping';
 
 export function CartDrawer() {
   const {
@@ -119,7 +120,7 @@ export function CartDrawer() {
                           </span>
                           <span>·</span>
                           <span>
-                            {item.fit === 'regular' ? 'Regular Fit' : 'Oversized Fit'}
+                            {formatFitLabel(item.fit)}
                           </span>
                           <span>·</span>
                           <span>Size {item.size}</span>

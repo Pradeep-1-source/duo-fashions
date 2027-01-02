@@ -23,7 +23,7 @@ import { ColorOption, Product, SideArtwork } from '../types';
 export function CustomizePage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { studioProducts, siteSettings } = useStore();
+  const { studioProducts, siteSettings, loading } = useStore();
   const { addItem } = useCart();
 
   // Only show designs created & enabled inside Admin -> 3D Studio
@@ -110,7 +110,9 @@ export function CustomizePage() {
   const surcharge = hasCustomArtwork ? Number(siteSettings.customization_surcharge ?? 0) : 0;
   const unitPrice = sizeUnitBasePrice + surcharge;
   const totalPrice = unitPrice * quantity;
-  const unitWeightGrams = activeBaseProduct?.weight_grams ?? (fit === 'oversized' ? 250 : 200);
+  const unitWeightGrams =
+    activeBaseProduct?.weight_grams ??
+    (fit === 'regular' ? 200 : fit === 'acid_wash' ? 260 : 250);
   const deliveryEstimate =
     activeBaseProduct?.delivery_estimate ||
     siteSettings.default_delivery_estimate ||
@@ -188,6 +190,19 @@ export function CustomizePage() {
       setAddingToCart(false);
     }
   };
+
+  if (customizableProducts.length === 0 && loading) {
+    return (
+      <div className="min-h-[65vh] studio-glow-bg flex items-center justify-center px-4 text-center">
+        <div className="space-y-3">
+          <div className="w-8 h-8 border-2 border-[#A68555] border-t-[#141414] rounded-full animate-spin mx-auto" />
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#8C6B3F]">
+            Loading 3D Garment Studio...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (customizableProducts.length === 0) {
     return (

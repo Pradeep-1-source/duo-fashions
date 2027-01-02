@@ -1,4 +1,4 @@
-export type GarmentFit = 'oversized' | 'regular';
+export type GarmentFit = 'oversized' | 'regular' | 'acid_wash';
 
 export type OrderStatus =
   | 'pending'
@@ -67,6 +67,7 @@ export interface FitOptionPricing {
 export interface ProductFitPricing {
   regular: FitOptionPricing;
   oversized: FitOptionPricing;
+  acid_wash?: FitOptionPricing;
 }
 
 export interface Product {

@@ -19,6 +19,7 @@ import { useCart } from '../context/CartContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { SizeChartModal } from '../components/product/SizeChartModal';
 import {
+  formatFitLabel,
   getProductDefaultFit,
   getProductFitSizePrice,
   resolveProductFitPricing,
@@ -285,25 +286,26 @@ export function ProductDetailPage() {
                 <span>Estimated Delivery: {deliveryEstimate}</span>
               </div>
 
-              {/* Fit Selector (Regular Fit & Oversized Fit) right below Price */}
+              {/* Fit Selector (Regular Fit, Oversized Fit & Acid Wash) right below Price */}
               <div className="pt-4 space-y-2" data-testid="pdp-fit-selector">
                 <div className="flex items-center justify-between text-xs">
                   <span className="uppercase tracking-[0.16em] font-semibold text-[#6E675F]">
                     Select Fit
                   </span>
                   <span className="font-bold text-[#141414]">
-                    {selectedFit === 'regular' ? 'Regular Fit' : 'Oversized Fit'}
+                    {formatFitLabel(selectedFit)}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       { key: 'regular' as GarmentFit, label: 'Regular Fit' },
                       { key: 'oversized' as GarmentFit, label: 'Oversized Fit' },
+                      { key: 'acid_wash' as GarmentFit, label: 'Acid Wash' },
                     ] as const
                   ).map((opt) => {
                     const cfg = fitPricing[opt.key];
-                    const available = cfg.enabled !== false;
+                    const available = Boolean(cfg && cfg.enabled !== false);
                     const optPrice = getProductFitSizePrice(product, opt.key, selectedSize);
                     const isSelected = selectedFit === opt.key && available;
                     return (
@@ -313,7 +315,7 @@ export function ProductDetailPage() {
                         disabled={!available}
                         data-testid={`fit-option-${opt.key}`}
                         onClick={() => available && setSelectedFit(opt.key)}
-                        className={`rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        className={`rounded-2xl border px-2.5 sm:px-3.5 py-2.5 text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                           isSelected
                             ? 'bg-[#141414] text-white border-[#141414] shadow-sm'
                             : available
@@ -321,7 +323,7 @@ export function ProductDetailPage() {
                               : 'bg-slate-100 text-slate-500 border-slate-200'
                         }`}
                       >
-                        <p className="text-[11px] font-bold uppercase tracking-[0.1em]">
+                        <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.04em] sm:tracking-[0.1em] leading-tight">
                           {opt.label}
                         </p>
                         <p

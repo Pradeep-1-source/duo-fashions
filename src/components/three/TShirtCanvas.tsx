@@ -219,10 +219,15 @@ export function TShirtCanvas({
       />
 
       {/* Top Left Studio Telemetry Badge */}
-      <div className="pointer-events-none absolute top-4 left-4 z-10 flex items-center gap-2">
-        <span className="inline-flex items-center gap-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E4D9C8] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#141414] shadow-xs">
-          <span className="h-2 w-2 rounded-full bg-[#9E7E52] animate-pulse" />
-          3D GARMENT STUDIO · {fit === 'oversized' ? 'OVERSIZED 250G' : 'REGULAR 200G'}
+      <div className="pointer-events-none absolute top-4 left-4 z-10 flex items-center gap-2 max-w-[48%] sm:max-w-none">
+        <span className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E4D9C8] px-3 sm:px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] sm:tracking-[0.16em] text-[#141414] shadow-xs">
+          <span className="h-2 w-2 rounded-full bg-[#9E7E52] animate-pulse shrink-0" />
+          <span className="hidden sm:inline">3D GARMENT STUDIO ·</span>{' '}
+          {fit === 'regular'
+            ? 'REGULAR 200G'
+            : fit === 'acid_wash'
+              ? 'ACID WASH 260G'
+              : 'OVERSIZED 250G'}
         </span>
       </div>
 

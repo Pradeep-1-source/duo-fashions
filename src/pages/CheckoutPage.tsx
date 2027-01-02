@@ -27,7 +27,7 @@ import {
   PincodeLookupResult,
   validateAddressWithPincode,
 } from '../lib/pincodeService';
-import { buildWhatsAppUrl, INDIAN_STATES } from '../lib/shipping';
+import { buildWhatsAppUrl, formatFitLabel, INDIAN_STATES } from '../lib/shipping';
 import { OrderCustomerInput } from '../types';
 
 declare global {
@@ -774,7 +774,7 @@ export function CheckoutPage() {
                     <div className="flex-1 text-xs space-y-1">
                       <p className="font-bold text-[#141414]">{item.productName}</p>
                       <p className="text-[#6B7280]">
-                        {item.fit === 'regular' ? 'Regular Fit' : 'Oversized Fit'} ·{' '}
+                        {formatFitLabel(item.fit)} ·{' '}
                         {item.color.name} · Size {item.size} · Qty {item.quantity}
                       </p>
                       <p className="text-[#6B7280]">

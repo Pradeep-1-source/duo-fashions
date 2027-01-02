@@ -62,6 +62,24 @@ export const TSHIRT_MODEL_ASSETS: Record<GarmentFit, TShirtAssetSpec> = {
       maxV: 0.80,
     },
   },
+  acid_wash: {
+    fit: 'acid_wash',
+    label: 'Vintage Acid Wash Fit (260 GSM)',
+    glbUrl: '/models/tshirt-oversized.glb',
+    defaultWeightGrams: 260,
+    meshNames: {
+      frontPanel: 'FrontPanel',
+      backPanel: 'BackPanel',
+      bodyParts: ['LeftSleeve', 'RightSleeve', 'CollarRib', 'HemLip'],
+      innerParts: ['InnerNeckBacking'],
+    },
+    printableArea: {
+      minU: 0.21,
+      maxU: 0.79,
+      minV: 0.14,
+      maxV: 0.80,
+    },
+  },
 };
 
 export function isWebGLAvailable(): boolean {

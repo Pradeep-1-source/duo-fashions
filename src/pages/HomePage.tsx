@@ -9,6 +9,7 @@ import { TrustMarqueeBar } from '../components/home/TrustMarqueeBar';
 import { BrandExperienceSection } from '../components/home/BrandExperienceSection';
 import { ScrollReveal } from '../components/motion/MotionPrimitives';
 import ClothingRailHero, { type GarmentKind, type RailGarment } from '@/components/ui/product-rail-gallery';
+import { formatFitLabel } from '../lib/shipping';
 import { Product } from '../types';
 
 interface HeroSlide {
@@ -134,7 +135,7 @@ export function HomePage() {
               : 'Out of Stock',
         details: [
           `${p.weight_grams} gsm`,
-          p.fit === 'oversized' ? 'Oversized Drop' : 'Regular Fit',
+          formatFitLabel(p.fit),
           p.available_sizes.join(' · '),
           p.is_customizable ? '3D Customizable' : 'Ready to Ship',
         ],

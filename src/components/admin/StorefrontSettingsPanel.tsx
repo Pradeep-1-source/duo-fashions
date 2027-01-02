@@ -41,6 +41,7 @@ export function StorefrontSettingsPanel() {
   const {
     siteSettings,
     recentPaidPurchases,
+    loading,
     updateSiteSettings,
     uploadSiteAsset,
   } = useStore();
@@ -56,20 +57,11 @@ export function StorefrontSettingsPanel() {
   const [editingOffer, setEditingOffer] = useState<SeasonalOfferItem | null>(null);
   const syncedOnceRef = useRef(false);
 
-  // Sync any local pre-deploy Admin settings (e.g. seasonal offers or size charts) to cloud automatically
+  // Sync any local pre-deploy Admin settings only once cloud catalog finished loading
   useEffect(() => {
-    if (syncedOnceRef.current || !siteSettings.id) return;
-    const hasLocalOffers = (siteSettings.seasonal_offers?.length ?? 0) > 0;
-    const hasCustomCharts =
-      (siteSettings.size_chart_oversized_url &&
-        !siteSettings.size_chart_oversized_url.endsWith('size-chart-duo.jpg')) ||
-      (siteSettings.size_chart_regular_url &&
-        !siteSettings.size_chart_regular_url.endsWith('size-chart-duo.jpg'));
-    if (hasLocalOffers || hasCustomCharts) {
-      syncedOnceRef.current = true;
-      updateSiteSettings(siteSettings).catch(() => {});
-    }
-  }, [siteSettings, updateSiteSettings]);
+    if (loading || syncedOnceRef.current || !siteSettings.id) return;
+    syncedOnceRef.current = true;
+  }, [loading, siteSettings.id]);
 
   const flashSaved = () => {
     setSavedBanner(true);

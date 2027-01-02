@@ -489,6 +489,7 @@ export function AdminDashboardPage() {
       fit_pricing: {
         regular: { enabled: true, price: 1199, size_prices: {} },
         oversized: { enabled: true, price: 1499, size_prices: {} },
+        acid_wash: { enabled: false, price: 1599, size_prices: {} },
       },
       images: [],
     });
@@ -568,13 +569,19 @@ export function AdminDashboardPage() {
     const currentFp: ProductFitPricing = editingProduct.fit_pricing ?? {
       regular: { enabled: true, price: baseFallback, size_prices: {} },
       oversized: { enabled: true, price: baseFallback, size_prices: {} },
+      acid_wash: { enabled: false, price: baseFallback, size_prices: {} },
+    };
+    const existingOpt = currentFp[fitKey] ?? {
+      enabled: false,
+      price: baseFallback,
+      size_prices: {},
     };
     setEditingProduct({
       ...editingProduct,
       fit_pricing: {
         ...currentFp,
         [fitKey]: {
-          ...currentFp[fitKey],
+          ...existingOpt,
           ...patch,
         },
       },
@@ -587,8 +594,14 @@ export function AdminDashboardPage() {
     const currentFp: ProductFitPricing = editingProduct.fit_pricing ?? {
       regular: { enabled: true, price: baseFallback, size_prices: {} },
       oversized: { enabled: true, price: baseFallback, size_prices: {} },
+      acid_wash: { enabled: false, price: baseFallback, size_prices: {} },
     };
-    const nextFitSizes = { ...(currentFp[fitKey].size_prices ?? {}) };
+    const existingOpt = currentFp[fitKey] ?? {
+      enabled: false,
+      price: baseFallback,
+      size_prices: {},
+    };
+    const nextFitSizes = { ...(existingOpt.size_prices ?? {}) };
     if (val === '') {
       delete nextFitSizes[sz];
     } else {
@@ -729,15 +742,19 @@ export function AdminDashboardPage() {
     const normalizedFitPricing: ProductFitPricing = editingProduct.fit_pricing ?? {
       regular: { enabled: true, price: rawFallbackPrice, size_prices: {} },
       oversized: { enabled: true, price: rawFallbackPrice, size_prices: {} },
+      acid_wash: { enabled: defaultFit === 'acid_wash', price: rawFallbackPrice, size_prices: {} },
     };
+    const selectedFitCfg = normalizedFitPricing[defaultFit];
     const primaryFitPrice =
-      normalizedFitPricing[defaultFit]?.enabled
-        ? Number(normalizedFitPricing[defaultFit].price || rawFallbackPrice)
+      selectedFitCfg?.enabled
+        ? Number(selectedFitCfg.price || rawFallbackPrice)
         : normalizedFitPricing.regular.enabled
           ? Number(normalizedFitPricing.regular.price || rawFallbackPrice)
           : normalizedFitPricing.oversized.enabled
             ? Number(normalizedFitPricing.oversized.price || rawFallbackPrice)
-            : rawFallbackPrice;
+            : normalizedFitPricing.acid_wash?.enabled
+              ? Number(normalizedFitPricing.acid_wash.price || rawFallbackPrice)
+              : rawFallbackPrice;
 
     const fullProduct: Product = {
       id: editingProduct.id || `prod-${Date.now()}`,
@@ -1279,6 +1296,7 @@ export function AdminDashboardPage() {
                     >
                       <option value="oversized">Oversized</option>
                       <option value="regular">Regular Fit</option>
+                      <option value="acid_wash">Acid Wash</option>
                     </select>
                   </label>
 
@@ -1378,7 +1396,7 @@ export function AdminDashboardPage() {
                 <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
-                      Fit Availability & Pricing (Regular Fit vs Oversized Fit)
+                      Fit Availability & Pricing (Regular Fit · Oversized Fit · Acid Wash)
                     </span>
                     <span className="text-[11px] text-[#6B7280]">
                       Enable or disable each fit independently, set separate fit prices, and
@@ -1386,15 +1404,16 @@ export function AdminDashboardPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {(
                       [
                         { key: 'regular' as GarmentFit, title: 'Regular Fit' },
                         { key: 'oversized' as GarmentFit, title: 'Oversized Fit' },
+                        { key: 'acid_wash' as GarmentFit, title: 'Acid Wash' },
                       ] as const
                     ).map((fitOpt) => {
                       const fp = editingProduct.fit_pricing?.[fitOpt.key] ?? {
-                        enabled: true,
+                        enabled: fitOpt.key !== 'acid_wash',
                         price: Number(editingProduct.price ?? 1499),
                         size_prices: {},
                       };
@@ -1876,6 +1895,14 @@ export function AdminDashboardPage() {
                                 ? `₹${p.fit_pricing.oversized.price}`
                                 : 'Off'}
                             </p>
+                            {p.fit_pricing.acid_wash && (
+                              <p>
+                                AW:{' '}
+                                {p.fit_pricing.acid_wash.enabled
+                                  ? `₹${p.fit_pricing.acid_wash.price}`
+                                  : 'Off'}
+                              </p>
+                            )}
                           </div>
                         )}
                       </td>
@@ -2339,6 +2366,7 @@ export function AdminDashboardPage() {
                       >
                         <option value="oversized">Oversized (Drop-Shoulder 3D Mesh)</option>
                         <option value="regular">Regular Fit (Classic Crew 3D Mesh)</option>
+                        <option value="acid_wash">Acid Wash (Boxy Heavyweight 3D Mesh)</option>
                       </select>
                     </label>
 

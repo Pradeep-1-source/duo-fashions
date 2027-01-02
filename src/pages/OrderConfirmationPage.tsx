@@ -1,7 +1,7 @@
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { CheckCircle2, ArrowRight, Printer, Clock, MessageCircle } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { buildWhatsAppUrl } from '../lib/shipping';
+import { buildWhatsAppUrl, formatFitLabel } from '../lib/shipping';
 import { OrderRecord } from '../types';
 
 export function OrderConfirmationPage() {
@@ -137,7 +137,7 @@ export function OrderConfirmationPage() {
                       <div>
                         <p className="font-bold">{item.product_name}</p>
                         <p className="text-[#6B7280]">
-                          {item.fit ? `${item.fit === 'regular' ? 'Regular Fit' : 'Oversized Fit'} · ` : ''}
+                          {item.fit ? `${formatFitLabel(item.fit)} · ` : ''}
                           {item.color_name} · Size {item.size} · Qty {item.quantity} (
                           {item.line_weight_grams}g)
                         </p>

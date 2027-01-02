@@ -4,13 +4,13 @@ import { Search } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { ProductCard } from '../components/product/ProductCard';
 import { QuickViewModal } from '../components/product/QuickViewModal';
-import { Product } from '../types';
+import { Product, GarmentFit } from '../types';
 
 export function ShopPage() {
   const { categorySlug } = useParams();
   const { products, categories } = useStore();
   const [search, setSearch] = useState('');
-  const [fitFilter, setFitFilter] = useState<'all' | 'oversized' | 'regular'>('all');
+  const [fitFilter, setFitFilter] = useState<'all' | GarmentFit>('all');
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
 
   const activeCategory = categories.find((c) => c.slug === categorySlug);
@@ -18,7 +18,13 @@ export function ShopPage() {
   const filtered = useMemo(() => {
     return products.filter((p) => {
       if (categorySlug && p.category_slug !== categorySlug) return false;
-      if (fitFilter !== 'all' && p.fit !== fitFilter) return false;
+      if (
+        fitFilter !== 'all' &&
+        p.fit !== fitFilter &&
+        !p.fit_pricing?.[fitFilter]?.enabled
+      ) {
+        return false;
+      }
       if (
         search.trim() &&
         !p.name.toLowerCase().includes(search.toLowerCase()) &&
@@ -91,6 +97,7 @@ export function ShopPage() {
               <option value="all">All Fits</option>
               <option value="oversized">Oversized (240–250g)</option>
               <option value="regular">Regular Fit (200g)</option>
+              <option value="acid_wash">Acid Wash (260g)</option>
             </select>
 
             <div className="relative">

@@ -4,6 +4,11 @@ import { motion } from 'framer-motion';
 import { Eye, ShoppingBag, Check } from 'lucide-react';
 import { Product } from '../../types';
 import { useCart } from '../../context/CartContext';
+import {
+  formatFitLabel,
+  getProductDefaultFit,
+  getProductFitSizePrice,
+} from '../../lib/shipping';
 
 interface ProductCardProps {
   product: Product;
@@ -31,18 +36,21 @@ export function ProductCard({
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    const defaultFit = getProductDefaultFit(product);
+    const defaultSize = product.available_sizes.includes('L')
+      ? 'L'
+      : product.available_sizes[0] || 'M';
+    const unitPrice = getProductFitSizePrice(product, defaultFit, defaultSize);
     addItem({
       productId: product.id,
       productName: product.name,
       productSlug: product.slug,
       productImage: primaryImage,
-      unitPrice: product.price,
+      unitPrice,
       weightGrams: product.weight_grams,
-      fit: product.fit,
+      fit: defaultFit,
       color: product.available_colors[0] ?? { name: 'Warm Cream', hex: '#F4EFE4' },
-      size: product.available_sizes.includes('L')
-        ? 'L'
-        : product.available_sizes[0] || 'M',
+      size: defaultSize,
       quantity: 1,
       isCustomized: false,
     });
@@ -86,7 +94,7 @@ export function ProductCard({
         {/* Top Badges */}
         <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
           <span className="bg-white/92 backdrop-blur-sm px-2 sm:px-3 py-0.5 sm:py-1 rounded-full text-[9px] sm:text-[10px] font-semibold uppercase tracking-[0.1em] text-[#1C1917] shadow-xs">
-            {product.fit} · {product.weight_grams}G
+            {formatFitLabel(product.fit)} · {product.weight_grams}G
           </span>
 
           {discountPct && (

@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { X, ShoppingBag, Minus, Plus, Sparkles } from 'lucide-react';
 import { Product } from '../../types';
 import { useCart } from '../../context/CartContext';
+import { getProductDefaultFit, getProductFitSizePrice } from '../../lib/shipping';
 
 interface QuickViewModalProps {
   product: Product | null;
@@ -27,14 +28,16 @@ export function QuickViewModal({ product, onClose }: QuickViewModalProps) {
   const activeImage = product.images[activeImageIdx]?.url || product.images[0]?.url;
 
   const handleAdd = () => {
+    const defaultFit = getProductDefaultFit(product);
+    const unitPrice = getProductFitSizePrice(product, defaultFit, activeSize);
     addItem({
       productId: product.id,
       productName: product.name,
       productSlug: product.slug,
       productImage: product.images[0]?.url || '/images/hanging-cream-fighter.jpg',
-      unitPrice: product.price,
+      unitPrice,
       weightGrams: product.weight_grams,
-      fit: product.fit,
+      fit: defaultFit,
       color: activeColor,
       size: activeSize,
       quantity,

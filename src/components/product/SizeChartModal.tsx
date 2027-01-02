@@ -39,9 +39,9 @@ export function SizeChartModal({
   if (!open) return null;
 
   const activeImageUrl =
-    selectedFit === 'oversized'
-      ? oversizedChartUrl || regularChartUrl || '/images/size-chart-duo.jpg'
-      : regularChartUrl || oversizedChartUrl || '/images/size-chart-duo.jpg';
+    selectedFit === 'regular'
+      ? regularChartUrl || oversizedChartUrl || '/images/size-chart-duo.jpg'
+      : oversizedChartUrl || regularChartUrl || '/images/size-chart-duo.jpg';
 
   const hasBothCharts =
     Boolean(regularChartUrl?.trim()) &&
@@ -73,7 +73,7 @@ export function SizeChartModal({
               </p>
               <h2 className="font-display text-sm sm:text-base font-bold uppercase tracking-tight">
                 {hasBothCharts
-                  ? `${selectedFit === 'oversized' ? 'Oversized Fit' : 'Regular Fit'} Size Chart`
+                  ? `${selectedFit === 'regular' ? 'Regular Fit' : selectedFit === 'acid_wash' ? 'Acid Wash' : 'Oversized Fit'} Size Chart`
                   : 'Regular & Oversized Size Chart'}
               </h2>
             </div>
@@ -89,7 +89,7 @@ export function SizeChartModal({
                     setZoom(1);
                   }}
                   className={`px-3 py-1 rounded-full transition-colors cursor-pointer ${
-                    selectedFit === 'oversized'
+                    selectedFit !== 'regular'
                       ? 'bg-[#C8AE86] text-[#141414]'
                       : 'text-white/80 hover:text-white'
                   }`}

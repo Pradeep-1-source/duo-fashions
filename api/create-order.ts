@@ -245,7 +245,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       items: Array<{
         productId: string;
         productName: string;
-        fit?: 'regular' | 'oversized';
+        fit?: 'regular' | 'oversized' | 'acid_wash';
         colorName: string;
         colorHex: string;
         size: string;
@@ -321,13 +321,72 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const productMap = new Map((dbProducts ?? []).map((p: any) => [p.id, p]));
+    const hasMissingIds = items.some((i) => !productMap.has(i.productId));
+    const studioMap = new Map<string, any>();
+
+    if (hasMissingIds) {
+      try {
+        const { data: studioFiles } = await supabase.storage
+          .from('product-images')
+          .list('storefront', {
+            limit: 20,
+            search: 'studio-products-',
+            sortBy: { column: 'name', order: 'desc' },
+          });
+        const latestStudio = (studioFiles ?? []).find((f: any) =>
+          String(f.name).startsWith('studio-products-')
+        );
+        if (latestStudio) {
+          const { data: pub } = supabase.storage
+            .from('product-images')
+            .getPublicUrl(`storefront/${latestStudio.name}`);
+          if (pub?.publicUrl) {
+            const studioResp = await fetch(`${pub.publicUrl}?t=${Date.now()}`);
+            if (studioResp.ok) {
+              const studioList = (await studioResp.json()) as any[];
+              for (const sp of studioList ?? []) {
+                if (sp?.id) studioMap.set(sp.id, sp);
+              }
+            }
+          }
+        }
+      } catch {
+        // fallback below
+      }
+      // Built-in default 3D blanks in case studio-products-* isn't uploaded yet
+      if (!studioMap.has('studio-oversized-3d-blank')) {
+        studioMap.set('studio-oversized-3d-blank', {
+          id: 'studio-oversized-3d-blank',
+          name: 'Studio Signature Oversized 3D Blank',
+          price: 549,
+          weight_grams: 250,
+          fit: 'oversized',
+          size_prices: { S: 499, M: 499, L: 549, XL: 599, XXL: 649 },
+        });
+      }
+      if (!studioMap.has('studio-regular-3d-blank')) {
+        studioMap.set('studio-regular-3d-blank', {
+          id: 'studio-regular-3d-blank',
+          name: 'Studio Essential Regular 3D Blank',
+          price: 499,
+          weight_grams: 200,
+          fit: 'regular',
+          size_prices: { S: 449, M: 449, L: 499, XL: 549, XXL: 599 },
+        });
+      }
+    }
+
     const needsFitFallback = (dbProducts ?? []).some((p: any) => !p.fit_pricing);
     let cloudFitMap: Record<string, any> = {};
     if (needsFitFallback) {
       try {
         const { data: fitFiles } = await supabase.storage
           .from('product-images')
-          .list('storefront', { limit: 10, sortBy: { column: 'name', order: 'desc' } });
+          .list('storefront', {
+            limit: 20,
+            search: 'fit-pricing-',
+            sortBy: { column: 'name', order: 'desc' },
+          });
         const latestFit = (fitFiles ?? []).find((f: any) =>
           String(f.name).startsWith('fit-pricing-')
         );
@@ -354,17 +413,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const validatedItems = [];
 
     for (const item of items) {
-      const dbProd = productMap.get(item.productId);
+      const dbProd = productMap.get(item.productId) ?? studioMap.get(item.productId);
       if (!dbProd) {
         return res.status(400).json({ error: `Product not found: ${item.productName}` });
       }
       const qty = Math.max(1, Math.floor(Number(item.quantity)));
-      const fitKey: 'regular' | 'oversized' =
-        item.fit === 'regular' || item.fit === 'oversized'
+      const fitKey: 'regular' | 'oversized' | 'acid_wash' =
+        item.fit === 'regular' || item.fit === 'oversized' || item.fit === 'acid_wash'
           ? item.fit
           : dbProd.fit === 'regular'
             ? 'regular'
-            : 'oversized';
+            : dbProd.fit === 'acid_wash'
+              ? 'acid_wash'
+              : 'oversized';
       const cloudExt = cloudFitMap[dbProd.id];
       const fitPricing =
         dbProd.fit_pricing && typeof dbProd.fit_pricing === 'object'
@@ -373,8 +434,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const fitCfg = fitPricing?.[fitKey];
 
       if (fitCfg && fitCfg.enabled === false) {
+        const fitLabel =
+          fitKey === 'regular'
+            ? 'Regular Fit'
+            : fitKey === 'acid_wash'
+              ? 'Acid Wash'
+              : 'Oversized Fit';
         return res.status(400).json({
-          error: `${fitKey === 'regular' ? 'Regular Fit' : 'Oversized Fit'} is currently unavailable for ${dbProd.name}.`,
+          error: `${fitLabel} is currently unavailable for ${dbProd.name}.`,
         });
       }
 
@@ -423,7 +490,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         r.region_type === 'city_state' ||
         r.region_type === 'zone_north'
     );
-    const effectiveRules = hasRegionalRules ? rawRules : DEFAULT_REGIONAL_SHIPPING_RULES;
+    let effectiveRules = hasRegionalRules ? rawRules : DEFAULT_REGIONAL_SHIPPING_RULES;
+    if (!hasRegionalRules) {
+      try {
+        const { data: shipFiles } = await supabase.storage
+          .from('product-images')
+          .list('storefront', {
+            limit: 20,
+            search: 'shipping-rules-',
+            sortBy: { column: 'name', order: 'desc' },
+          });
+        const latestShip = (shipFiles ?? []).find((f: any) =>
+          String(f.name).startsWith('shipping-rules-')
+        );
+        if (latestShip) {
+          const { data: pub } = supabase.storage
+            .from('product-images')
+            .getPublicUrl(`storefront/${latestShip.name}`);
+          if (pub?.publicUrl) {
+            const shipResp = await fetch(`${pub.publicUrl}?t=${Date.now()}`);
+            if (shipResp.ok) {
+              const cloudRules = (await shipResp.json()) as ShippingRuleRow[];
+              if (Array.isArray(cloudRules) && cloudRules.length > 0) {
+                effectiveRules = cloudRules;
+              }
+            }
+          }
+        }
+      } catch {
+        // use default regional rules
+      }
+    }
 
     const shippingCheck = calculateRegionalShippingServer(
       totalWeightGrams,
@@ -575,8 +672,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     for (const vi of validatedItems) {
       const baseOrderItem = {
         order_id: orderRow.id,
-        product_id: vi.productId,
-        product_name: vi.productName,
+        product_id: uuidRe.test(vi.productId) ? vi.productId : null,
+        product_name:
+          vi.fit === 'acid_wash' && !/acid wash/i.test(vi.productName)
+            ? `${vi.productName} [Acid Wash]`
+            : vi.productName,
         color_name: vi.colorName,
         color_hex: vi.colorHex,
         size: vi.size,
@@ -599,7 +699,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         if (
           itemErr.code === 'PGRST204' ||
           itemErr.code === '42703' ||
-          msg.includes('column')
+          itemErr.code === '23514' ||
+          msg.includes('column') ||
+          msg.includes('constraint')
         ) {
           const { data: fallbackItem, error: fbErr } = await supabase
             .from('order_items')
