@@ -262,6 +262,23 @@ export function AdminDashboardPage() {
       available_sizes: ['S', 'M', 'L', 'XL', 'XXL'],
       size_stock: { S: 40, M: 40, L: 40, XL: 40, XXL: 40 },
       size_prices: { S: 499, M: 499, L: 549, XL: 599, XXL: 649 },
+      fit_pricing: {
+        regular: {
+          enabled: true,
+          price: 499,
+          size_prices: { S: 449, M: 449, L: 499, XL: 549, XXL: 599 },
+        },
+        oversized: {
+          enabled: true,
+          price: 549,
+          size_prices: { S: 499, M: 499, L: 549, XL: 599, XXL: 649 },
+        },
+        acid_wash: {
+          enabled: false,
+          price: 649,
+          size_prices: {},
+        },
+      },
       images: [],
     });
   };
@@ -278,7 +295,58 @@ export function AdminDashboardPage() {
       is_studio_only: true,
       size_prices: sizePrices,
       size_stock: { ...(p.size_stock ?? {}) },
+      fit_pricing: resolveProductFitPricing(p),
     });
+  };
+
+  const updateStudioFitOption = (
+    fitKey: GarmentFit,
+    patch: Partial<ProductFitPricing['regular']>
+  ) => {
+    if (!editingStudioDesign) return;
+    const baseFallback = Number(editingStudioDesign.price ?? 549);
+    const currentFp: ProductFitPricing = editingStudioDesign.fit_pricing ?? {
+      regular: { enabled: true, price: baseFallback, size_prices: {} },
+      oversized: { enabled: true, price: baseFallback, size_prices: {} },
+      acid_wash: { enabled: false, price: baseFallback + 100, size_prices: {} },
+    };
+    const existingOpt = currentFp[fitKey] ?? {
+      enabled: false,
+      price: baseFallback,
+      size_prices: {},
+    };
+    setEditingStudioDesign({
+      ...editingStudioDesign,
+      fit_pricing: {
+        ...currentFp,
+        [fitKey]: {
+          ...existingOpt,
+          ...patch,
+        },
+      },
+    });
+  };
+
+  const updateStudioFitSizePrice = (fitKey: GarmentFit, sz: string, val: string) => {
+    if (!editingStudioDesign) return;
+    const baseFallback = Number(editingStudioDesign.price ?? 549);
+    const currentFp: ProductFitPricing = editingStudioDesign.fit_pricing ?? {
+      regular: { enabled: true, price: baseFallback, size_prices: {} },
+      oversized: { enabled: true, price: baseFallback, size_prices: {} },
+      acid_wash: { enabled: false, price: baseFallback + 100, size_prices: {} },
+    };
+    const existingOpt = currentFp[fitKey] ?? {
+      enabled: false,
+      price: baseFallback,
+      size_prices: {},
+    };
+    const nextFitSizes = { ...(existingOpt.size_prices ?? {}) };
+    if (val === '') {
+      delete nextFitSizes[sz];
+    } else {
+      nextFitSizes[sz] = Math.max(1, Number(val));
+    }
+    updateStudioFitOption(fitKey, { size_prices: nextFitSizes });
   };
 
   const toggleStudioColor = (c: ColorOption) => {
@@ -404,7 +472,30 @@ export function AdminDashboardPage() {
       cleanSizePrices[sz] =
         !Number.isNaN(p) && p > 0 ? p : Number(editingStudioDesign.price ?? 499);
     }
-    const minPrice = Math.min(...Object.values(cleanSizePrices));
+    const minSizePrice = Math.min(...Object.values(cleanSizePrices));
+
+    const studioDefaultFit = (editingStudioDesign.fit as GarmentFit) || 'oversized';
+    const rawFitPricing: ProductFitPricing = editingStudioDesign.fit_pricing ?? {
+      regular: { enabled: true, price: minSizePrice, size_prices: { ...cleanSizePrices } },
+      oversized: { enabled: true, price: minSizePrice, size_prices: { ...cleanSizePrices } },
+      acid_wash: {
+        enabled: studioDefaultFit === 'acid_wash',
+        price: minSizePrice,
+        size_prices: {},
+      },
+    };
+    const activeFitPrices: number[] = [];
+    (['regular', 'oversized', 'acid_wash'] as const).forEach((fk) => {
+      const cfg = rawFitPricing[fk];
+      if (!cfg?.enabled) return;
+      if (cfg.price > 0) activeFitPrices.push(Number(cfg.price));
+      for (const sz of sizes) {
+        const sp = Number(cfg.size_prices?.[sz]);
+        if (!Number.isNaN(sp) && sp > 0) activeFitPrices.push(sp);
+      }
+    });
+    const minPrice =
+      activeFitPrices.length > 0 ? Math.min(...activeFitPrices) : minSizePrice;
 
     const slug =
       editingStudioDesign.slug ||
@@ -424,6 +515,7 @@ export function AdminDashboardPage() {
       base_price: minPrice,
       price: minPrice,
       size_prices: cleanSizePrices,
+      fit_pricing: rawFitPricing,
       weight_grams: Number(editingStudioDesign.weight_grams ?? 250),
       delivery_estimate: editingStudioDesign.delivery_estimate?.trim() || undefined,
       fit: (editingStudioDesign.fit as GarmentFit) || 'oversized',
@@ -2517,6 +2609,119 @@ export function AdminDashboardPage() {
                   </div>
                 </div>
 
+                {/* B2. Fit Availability & Pricing (Regular Fit · Oversized Fit · Acid Wash) */}
+                <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#141414] block">
+                      Fit Options & Pricing (Regular Fit · Oversized Fit · Acid Wash)
+                    </span>
+                    <span className="text-[11px] text-[#6B7280]">
+                      Enable or disable Regular Fit, Oversized Fit, and Acid Wash for this 3D design, set each fit&apos;s base price, and optionally override individual size prices per fit.
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    {(
+                      [
+                        { key: 'regular' as GarmentFit, title: 'Regular Fit' },
+                        { key: 'oversized' as GarmentFit, title: 'Oversized Fit' },
+                        { key: 'acid_wash' as GarmentFit, title: 'Acid Wash' },
+                      ] as const
+                    ).map((fitOpt) => {
+                      const fp = editingStudioDesign.fit_pricing?.[fitOpt.key] ?? {
+                        enabled: fitOpt.key !== 'acid_wash',
+                        price: Number(editingStudioDesign.price ?? 549),
+                        size_prices: {},
+                      };
+                      const activeSizes =
+                        editingStudioDesign.available_sizes && editingStudioDesign.available_sizes.length > 0
+                          ? editingStudioDesign.available_sizes
+                          : ['S', 'M', 'L', 'XL', 'XXL'];
+                      return (
+                        <div
+                          key={fitOpt.key}
+                          className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+                            fp.enabled
+                              ? 'bg-white border-[#C8AE86]'
+                              : 'bg-white/60 border-[#DFD6C7] opacity-75'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-[#141414] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                data-testid={`studio-fit-enable-${fitOpt.key}`}
+                                checked={fp.enabled}
+                                onChange={(e) =>
+                                  updateStudioFitOption(fitOpt.key, {
+                                    enabled: e.target.checked,
+                                  })
+                                }
+                                className="w-4 h-4 accent-[#9E7E52]"
+                              />
+                              <span>{fitOpt.title}</span>
+                            </label>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                fp.enabled
+                                  ? 'bg-[#E3F5EC] text-[#059669]'
+                                  : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {fp.enabled ? 'Available' : 'Disabled'}
+                            </span>
+                          </div>
+
+                          <label className="block space-y-1 text-xs">
+                            <span className="uppercase tracking-[0.1em] font-semibold text-[#5C564E] block">
+                              {fitOpt.title} Price (₹) *
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              disabled={!fp.enabled}
+                              data-testid={`studio-fit-price-${fitOpt.key}`}
+                              value={fp.price}
+                              onChange={(e) =>
+                                updateStudioFitOption(fitOpt.key, {
+                                  price: Math.max(1, Number(e.target.value)),
+                                })
+                              }
+                              className="w-full rounded-xl border border-[#DFD6C7] bg-[#FBF8F3] px-3 py-2 text-sm font-bold disabled:opacity-50"
+                            />
+                          </label>
+
+                          {fp.enabled && activeSizes.length > 0 && (
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-[10px] uppercase tracking-[0.1em] font-semibold text-[#8C6B3F] block">
+                                Size-Wise {fitOpt.title} Prices (blank = ₹{fp.price})
+                              </span>
+                              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                                {activeSizes.map((sz) => (
+                                  <label key={sz} className="block space-y-0.5 text-[10px]">
+                                    <span className="font-bold text-[#5C564E] block">{sz}</span>
+                                    <input
+                                      type="number"
+                                      min={1}
+                                      data-testid={`studio-fit-size-price-${fitOpt.key}-${sz}`}
+                                      value={fp.size_prices?.[sz] ?? ''}
+                                      onChange={(e) =>
+                                        updateStudioFitSizePrice(fitOpt.key, sz, e.target.value)
+                                      }
+                                      placeholder={String(fp.price)}
+                                      className="w-full rounded-lg border border-[#DFD6C7] bg-white px-2 py-1 text-[11px] font-bold"
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* C. Sizes and Individual Prices */}
                 <div className="rounded-2xl bg-[#F3ECE1] border border-[#E4D9C8] p-4 space-y-3">
                   <div>
@@ -2654,18 +2859,33 @@ export function AdminDashboardPage() {
                           </div>
                         </td>
                         <td className="p-4">
-                          <div className="flex flex-wrap gap-1.5 max-w-[260px]">
-                            {p.available_sizes.map((sz) => {
-                              const szP = p.size_prices?.[sz] ?? p.price;
-                              return (
-                                <span
-                                  key={sz}
-                                  className="px-2 py-0.5 rounded-md bg-[#FBF8F3] border border-[#E4D9C8] text-[10px] font-bold"
-                                >
-                                  {sz}: ₹{szP}
+                          <div className="space-y-1.5 max-w-[280px]">
+                            {p.fit_pricing && (
+                              <div className="flex flex-wrap gap-1 text-[10px] font-bold">
+                                <span className="px-2 py-0.5 rounded-md bg-[#F3ECE1] text-[#141414]">
+                                  Reg: {p.fit_pricing.regular.enabled ? `₹${p.fit_pricing.regular.price}` : 'Off'}
                                 </span>
-                              );
-                            })}
+                                <span className="px-2 py-0.5 rounded-md bg-[#F3ECE1] text-[#141414]">
+                                  Ov: {p.fit_pricing.oversized.enabled ? `₹${p.fit_pricing.oversized.price}` : 'Off'}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-md bg-[#F3ECE1] text-[#141414]">
+                                  Acid Wash: {p.fit_pricing.acid_wash?.enabled ? `₹${p.fit_pricing.acid_wash.price}` : 'Off'}
+                                </span>
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-1.5">
+                              {p.available_sizes.map((sz) => {
+                                const szP = p.size_prices?.[sz] ?? p.price;
+                                return (
+                                  <span
+                                    key={sz}
+                                    className="px-2 py-0.5 rounded-md bg-[#FBF8F3] border border-[#E4D9C8] text-[10px] font-bold"
+                                  >
+                                    {sz}: ₹{szP}
+                                  </span>
+                                );
+                              })}
+                            </div>
                           </div>
                         </td>
                         <td className="p-4">

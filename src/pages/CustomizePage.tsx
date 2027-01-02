@@ -17,8 +17,14 @@ import { useStore } from '../context/StoreContext';
 import { useCart } from '../context/CartContext';
 import { STANDARD_COLORS } from '../data/seedCatalog';
 import { generateFlatShirtPreviewDataUrl } from '../lib/three/fabricTextures';
-import { getProductSizePrice, getProductStartingPrice } from '../lib/shipping';
-import { ColorOption, Product, SideArtwork } from '../types';
+import {
+  formatFitLabel,
+  getProductDefaultFit,
+  getProductFitSizePrice,
+  getProductStartingPrice,
+  resolveProductFitPricing,
+} from '../lib/shipping';
+import { ColorOption, GarmentFit, Product, SideArtwork } from '../types';
 
 export function CustomizePage() {
   const [searchParams] = useSearchParams();
@@ -52,7 +58,31 @@ export function CustomizePage() {
     }
   }, [activeBaseProduct, selectedProductId]);
 
-  const fit = activeBaseProduct?.fit ?? 'oversized';
+  const [selectedFit, setSelectedFit] = useState<GarmentFit>(() => {
+    const paramFit = searchParams.get('fit') as GarmentFit | null;
+    if (
+      activeBaseProduct &&
+      paramFit &&
+      ['regular', 'oversized', 'acid_wash'].includes(paramFit) &&
+      resolveProductFitPricing(activeBaseProduct)[paramFit]?.enabled
+    ) {
+      return paramFit;
+    }
+    return activeBaseProduct ? getProductDefaultFit(activeBaseProduct) : 'oversized';
+  });
+
+  useEffect(() => {
+    if (activeBaseProduct) {
+      setSelectedFit(getProductDefaultFit(activeBaseProduct));
+    }
+  }, [activeBaseProduct?.id]);
+
+  const fitPricing = useMemo(
+    () => (activeBaseProduct ? resolveProductFitPricing(activeBaseProduct) : null),
+    [activeBaseProduct]
+  );
+
+  const fit: GarmentFit = selectedFit;
 
   const colorOptions: ColorOption[] = useMemo(() => {
     if (activeBaseProduct?.available_colors?.length) {
@@ -102,9 +132,9 @@ export function CustomizePage() {
   const [addingToCart, setAddingToCart] = useState(false);
   const [addedToast, setAddedToast] = useState(false);
 
-  // Price strictly driven by Supabase size_prices or base/selling price — zero hardcoded prices
+  // Price strictly driven by Supabase fit_pricing / size_prices or base price — zero hardcoded prices
   const sizeUnitBasePrice = activeBaseProduct
-    ? getProductSizePrice(activeBaseProduct, selectedSize)
+    ? getProductFitSizePrice(activeBaseProduct, fit, selectedSize)
     : 0;
   const hasCustomArtwork = Boolean(frontArtwork || backArtwork);
   const surcharge = hasCustomArtwork ? Number(siteSettings.customization_surcharge ?? 0) : 0;
@@ -334,6 +364,10 @@ export function CustomizePage() {
                   <span className="font-bold text-right truncate">{activeBaseProduct?.name}</span>
                 </div>
                 <div className="flex justify-between">
+                  <span className="text-[#6B7280]">Fit</span>
+                  <span className="font-bold">{formatFitLabel(fit)}</span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-[#6B7280]">Color</span>
                   <span className="font-bold inline-flex items-center gap-1.5">
                     <span
@@ -418,6 +452,61 @@ export function CustomizePage() {
               })}
             </div>
 
+            {/* Fit Selector (Regular Fit · Oversized Fit · Acid Wash) */}
+            {fitPricing && (
+              <div className="space-y-2.5" data-testid="customizer-fit-selector">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="uppercase tracking-[0.16em] font-semibold text-[#5C564E]">
+                    Select Fit
+                  </span>
+                  <span className="font-bold text-[#141414]">{formatFitLabel(fit)}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: 'regular' as GarmentFit, label: 'Regular Fit' },
+                      { key: 'oversized' as GarmentFit, label: 'Oversized Fit' },
+                      { key: 'acid_wash' as GarmentFit, label: 'Acid Wash' },
+                    ] as const
+                  ).map((opt) => {
+                    const cfg = fitPricing[opt.key];
+                    const available = Boolean(cfg && cfg.enabled !== false);
+                    const optPrice = activeBaseProduct
+                      ? getProductFitSizePrice(activeBaseProduct, opt.key, selectedSize)
+                      : 0;
+                    const isSelected = fit === opt.key && available;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        disabled={!available}
+                        data-testid={`customizer-fit-${opt.key}`}
+                        onClick={() => available && setSelectedFit(opt.key)}
+                        className={`rounded-2xl border px-2.5 py-2 text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                          isSelected
+                            ? 'bg-[#141414] text-white border-[#141414] shadow-xs'
+                            : available
+                              ? 'bg-[#F3ECE1] text-[#141414] border-[#E4D9C8] hover:border-[#A68555]'
+                              : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-[0.04em] leading-tight">
+                          {opt.label}
+                        </p>
+                        <p
+                          className={`text-xs font-bold mt-0.5 ${
+                            isSelected ? 'text-[#DFC18D]' : available ? 'text-[#8C6B3F]' : 'text-slate-400'
+                          }`}
+                        >
+                          {available ? `₹${optPrice.toLocaleString('en-IN')}` : 'Unavailable'}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Color Selector (Preserves Artwork) */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs">
@@ -461,7 +550,7 @@ export function CustomizePage() {
               <div className="flex flex-wrap gap-2">
                 {sizeOptions.map((sz) => {
                   const szPrice = activeBaseProduct
-                    ? getProductSizePrice(activeBaseProduct, sz)
+                    ? getProductFitSizePrice(activeBaseProduct, fit, sz)
                     : 0;
                   return (
                     <button
