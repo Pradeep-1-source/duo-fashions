@@ -99,15 +99,19 @@ export function SeasonalOfferPopup({
     const imageReadyPromise = activeOffer.banner_url
       ? new Promise<void>((resolve) => {
           const img = new Image();
-          const fallbackTimer = window.setTimeout(resolve, Math.max(delayMs, 1500));
+          const fallbackTimer = window.setTimeout(resolve, Math.max(delayMs, 3500));
+          const done = () => {
+            window.clearTimeout(fallbackTimer);
+            resolve();
+          };
           img.onload = () => {
-            window.clearTimeout(fallbackTimer);
-            resolve();
+            if (typeof img.decode === 'function') {
+              img.decode().then(done, done);
+            } else {
+              done();
+            }
           };
-          img.onerror = () => {
-            window.clearTimeout(fallbackTimer);
-            resolve();
-          };
+          img.onerror = done;
           img.src = activeOffer.banner_url;
         })
       : Promise.resolve();
